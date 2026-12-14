@@ -55,7 +55,7 @@ pnpm test:unit
 
 **Browser end-to-end tests:**
 ```bash
-pnpm test:e2e
+pnpm build && pnpm test:e2e
 ```
 
 **Watch mode (automatic re-run on file changes):**
@@ -86,7 +86,7 @@ Backend tests verify:
 - Server initialization
 - Request/response handling
 
-Backend tests use the existing `buildServer()` function to create the Fastify application instance and test it without requiring a running server process.
+Backend tests use `buildServer(":memory:")` to run without a server process or the developer's SQLite database. Close each application after the test.
 
 Example test:
 
@@ -96,12 +96,16 @@ import { buildServer } from "../../src/server/app.js";
 
 describe("Fastify Server", () => {
   it("should respond to health check endpoint", async () => {
-    const app = buildServer();
-    const response = await app.inject({
-      method: "GET",
-      url: "/health",
-    });
-    expect(response.statusCode).toBe(200);
+    const app = buildServer(":memory:");
+    try {
+      const response = await app.inject({
+          method: "GET",
+          url: "/health",
+      });
+      expect(response.statusCode).toBe(200);
+    } finally {
+      await app.close();
+    }
   });
 });
 ```
@@ -110,7 +114,7 @@ describe("Fastify Server", () => {
 
 Location: `tests/e2e/`
 
-End-to-end tests use Playwright to launch a browser, start or connect to the Vörðr application, and verify functionality from the user's perspective.
+End-to-end tests use Playwright to launch a browser and start a separate Vörðr application per test, with an in-memory SQLite database and an ephemeral loopback port. Build first so the application can serve the frontend.
 
 End-to-end tests verify:
 - Application startup

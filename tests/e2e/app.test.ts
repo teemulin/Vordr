@@ -1,4 +1,16 @@
-import { test, expect } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
+import { buildServer } from "../../src/server/app.js";
+
+const test = base.extend({
+  baseURL: async ({}, use) => {
+    const app = buildServer(":memory:");
+    try {
+      await use(await app.listen({ host: "127.0.0.1", port: 0 }));
+    } finally {
+      await app.close();
+    }
+  },
+});
 
 test.describe("Web Application", () => {
   test("should load the application and render content", async ({ page }) => {

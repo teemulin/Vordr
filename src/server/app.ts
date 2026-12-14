@@ -1,14 +1,16 @@
 import staticPlugin from "@fastify/static";
 import Fastify, { type FastifyInstance } from "fastify";
 import { resolve } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
 import { APP_VERSION } from "../config/app.js";
 import { databaseConfig } from "../config/database.js";
-import { closeDatabase, initializeDatabase } from "../database/index.js";
+import { openDatabase } from "../database/index.js";
 import { websocketPlugin } from "../plugins/websocket.js";
 import { loggerOptions } from "./logger.js";
 
-export function buildServer(): FastifyInstance {
+export function buildServer(databasePath = databaseConfig.path): FastifyInstance {
   const app = Fastify(loggerOptions);
+  let database: DatabaseSync | undefined;
 
   app.setErrorHandler((error, request, reply) => {
     request.log.error(error);
@@ -17,17 +19,11 @@ export function buildServer(): FastifyInstance {
   });
 
   app.addHook("onReady", async () => {
-    try {
-      initializeDatabase(databaseConfig.path);
-      app.log.info(`Database initialized at ${databaseConfig.path}`);
-    } catch (error) {
-      app.log.error(error, "Failed to initialize database");
-      throw error;
-    }
+    database = openDatabase(databasePath);
   });
 
   app.addHook("onClose", async () => {
-    closeDatabase();
+    database?.close();
   });
 
   app.register(websocketPlugin);
