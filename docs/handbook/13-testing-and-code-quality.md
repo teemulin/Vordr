@@ -114,7 +114,7 @@ describe("Fastify Server", () => {
 
 Location: `tests/e2e/`
 
-End-to-end tests use Playwright to launch a browser and start a separate Vörðr application per test, with an in-memory SQLite database and an ephemeral loopback port. Build first so the application can serve the frontend.
+End-to-end tests use Playwright to launch a browser and start a separate Vörðr application per test, with a temporary SQLite database and an ephemeral loopback port. Chromium uses a fake camera to test WebRTC without hardware. Build first so the application can serve the frontend.
 
 End-to-end tests verify:
 - Application startup
