@@ -65,6 +65,7 @@ test("streams to a signed-in viewer and tears down active media when the sender 
     throw new Error("Missing test server URL");
   }
   const viewer = await browser.newPage();
+  let idle = await browser.newPage();
   try {
     await signIn(viewer, baseURL, administratorPassword);
     await signIn(sender, baseURL, administratorPassword);
@@ -79,6 +80,20 @@ test("streams to a signed-in viewer and tears down active media when the sender 
       playing: video.currentTime > 0,
     }))).toEqual({ hasStream: true, rendering: true, playing: true });
 
+    await idle.goto(baseURL);
+    await idle.getByLabel("Administrator password").fill(administratorPassword);
+    await idle.getByRole("button", { name: "Sign in" }).click();
+    await expect(idle.getByRole("status")).toHaveText("Signaling connection closed.");
+    await idle.reload();
+    await expect(idle.getByRole("status")).toHaveText("Signaling connection closed.");
+    await idle.close();
+    const playbackTime = await remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime);
+    await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime))
+      .toBeGreaterThan(playbackTime);
+    await expect.poll(() => localVideo.evaluate((video: HTMLVideoElement) => (
+      video.srcObject instanceof MediaStream && video.srcObject.getVideoTracks().some((track) => track.readyState === "live")
+    ))).toBe(true);
+
     const [logout] = await Promise.all([
       sender.waitForResponse(`${baseURL}/api/auth/logout`),
       sender.evaluate(() => {
@@ -91,9 +106,13 @@ test("streams to a signed-in viewer and tears down active media when the sender 
       video instanceof HTMLVideoElement && video.srcObject === null
     ))).toBe(true);
 
+    idle = await browser.newPage();
+    await signIn(idle, baseURL, administratorPassword);
+    await idle.close();
     await viewer.getByRole("button", { name: "Sign out" }).click();
     await expect(viewer.getByLabel("Administrator password")).toBeVisible();
   } finally {
+    await idle.close();
     await viewer.close();
   }
 });

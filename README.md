@@ -74,7 +74,8 @@ POST requests and WebSocket upgrades require a matching loopback origin.
 ## WebSocket protocol
 
 The server exposes `/ws` to signed-in browsers. Messages are JSON objects with
-a `type` field. The current protocol supports:
+a `type` field. At most two signaling clients can connect at once; additional
+connections are rejected until a slot is available. The current protocol supports:
 
 | Client message | Server response |
 | --- | --- |

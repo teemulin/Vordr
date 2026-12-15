@@ -93,11 +93,18 @@ export const websocketPlugin: FastifyPluginAsync<WebSocketOptions> = async (app,
       if (!getSessionSignal(request)) {
         return reply.code(401).send({ error: "Unauthorized" });
       }
+      if (clients.size >= 2) {
+        return reply.code(503).send({ error: "Signaling capacity reached" });
+      }
     },
   }, (socket, request) => {
     const session = getSessionSignal(request);
     if (!session) {
       socket.close(1008, "Session ended");
+      return;
+    }
+    if (clients.size >= 2) {
+      socket.close(1013, "Signaling capacity reached");
       return;
     }
     clients.add(socket);
