@@ -32,6 +32,7 @@
     "build": "pnpm run build:server && pnpm --filter @vordr/web build",
     "build:server": "tsc",
     "start": "node dist/index.js",
+    "admin:create": "node dist/create-admin.js",
     "typecheck": "pnpm run typecheck:server && pnpm --filter @vordr/web typecheck",
     "typecheck:server": "tsc --noEmit",
     "lint": "eslint .",
@@ -53,8 +54,11 @@
     "vitest": "^4.1.10"
   },
   "dependencies": {
+    "@fastify/rate-limit": "11.3.0",
+    "@fastify/secure-session": "8.4.2",
     "@fastify/static": "^10.1.2",
     "@fastify/websocket": "^11.3.0",
+    "@node-rs/argon2": "2.2.2",
     "fastify": "^5.12.1"
   }
 }

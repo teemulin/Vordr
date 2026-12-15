@@ -73,6 +73,21 @@ Sessions should:
 - Be invalidated after logout
 - Use secure cookie settings
 
+The local application provisions its only administrator from the server's
+command line. It has no network setup endpoint. It binds to IPv4 loopback
+and accepts browser login, logout and signaling only from its own loopback
+origin.
+
+The server keeps active session IDs in memory so logout can revoke a cookie
+immediately and close its signaling sockets. Restarting the server invalidates
+all sessions. The browser closes its peer connection and stops local camera
+tracks when signaling closes or the peer leaves. Because the server does not
+relay media, it cannot directly terminate a media connection between modified
+clients.
+
+See [ADR 0001](../adr/0001-local-administrator-and-session-revocation.md) for the
+provisioning and revocation decision.
+
 ---
 
 ## Remote Access

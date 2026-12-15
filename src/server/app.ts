@@ -1,7 +1,10 @@
 import staticPlugin from "@fastify/static";
 import Fastify, { type FastifyInstance } from "fastify";
+import { STATUS_CODES } from "node:http";
 import { resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { getAdministratorHash, initializeAdministratorTable } from "../auth/administrator.js";
+import { configureAuthentication } from "../auth/session.js";
 import { APP_VERSION } from "../config/app.js";
 import { databaseConfig } from "../config/database.js";
 import { openDatabase } from "../database/index.js";
@@ -13,20 +16,32 @@ export function buildServer(databasePath = databaseConfig.path): FastifyInstance
   let database: DatabaseSync | undefined;
 
   app.setErrorHandler((error, request, reply) => {
+    const status = typeof error === "object" && error !== null &&
+      "statusCode" in error && typeof error.statusCode === "number" ? error.statusCode : 500;
+    if (status >= 400 && status < 500) {
+      return reply.code(status).send({ error: STATUS_CODES[status] ?? "Request rejected" });
+    }
     request.log.error(error);
-
-    return reply.status(500).send({ error: "Internal Server Error" });
+    return reply.code(500).send({ error: "Internal Server Error" });
   });
 
   app.addHook("onReady", async () => {
     database = openDatabase(databasePath);
+    initializeAdministratorTable(database);
   });
 
   app.addHook("onClose", async () => {
     database?.close();
   });
 
-  app.register(websocketPlugin);
+  const getSessionSignal = configureAuthentication(app, () => {
+    if (!database) {
+      throw new Error("Database not initialized");
+    }
+    return getAdministratorHash(database);
+  });
+
+  app.register(websocketPlugin, { getSessionSignal });
   app.register(staticPlugin, {
     root: resolve(import.meta.dirname, "../../apps/web/dist"),
     prefix: "/",
