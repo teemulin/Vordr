@@ -24,7 +24,7 @@ The project is currently under active development.
 
 ## 🛠 Technology Stack
 
-- Node.js 24 LTS
+- Node.js 26 LTS
 - TypeScript
 - Fastify
 - WebRTC

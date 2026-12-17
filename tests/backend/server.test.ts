@@ -1,6 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import * as database from "../../src/database/index.js";
@@ -47,6 +47,22 @@ describe("Fastify Server", () => {
       expect(response.headers["x-frame-options"]).toBe("DENY");
       expect(response.headers["referrer-policy"]).toBe("no-referrer");
       expect(response.headers["strict-transport-security"]).toBeUndefined();
+    }
+  });
+
+  it("serves files in dot-directories as before the static plugin upgrade", async () => {
+    const root = join(process.cwd(), "apps/web/dist");
+    mkdirSync(root, { recursive: true });
+    const directory = mkdtempSync(join(root, ".static-test-"));
+    writeFileSync(join(directory, "test.txt"), "static test");
+
+    try {
+      app = buildServer(":memory:");
+      const response = await app.inject({ method: "GET", url: `/${basename(directory)}/test.txt` });
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toBe("static test");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
     }
   });
 
