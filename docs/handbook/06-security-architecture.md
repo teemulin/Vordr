@@ -117,6 +117,16 @@ Examples include:
 - Camera streams
 - Personal information
 
+Authentication requests emit structured `auth.login` and `auth.logout` audit
+events with an outcome (`completed`, `rejected`, `rate_limited`, or `error`).
+These events contain no passwords, session identifiers, IP addresses, or
+request bodies. A completed logout records that the request completed, not
+that a previously authenticated session existed. Default request logging is
+disabled to avoid recording client addresses. Audit events use the Pino
+application log; operators must configure collection, access control,
+retention, and monitoring in their deployment environment. This is not a
+tamper-proof audit trail.
+
 ---
 
 ## Database Security
@@ -146,7 +156,10 @@ Examples include:
 - Referrer Policy
 - Frame protection
 
-Helmet is used to simplify secure defaults.
+Helmet applies a same-origin Content Security Policy, frame protection, MIME
+sniffing protection, and a no-referrer policy. HTTPS-only headers and automatic
+HTTPS upgrades are not enabled for the current loopback HTTP deployment.
+Revisit those policies when HTTPS and remote access are introduced.
 
 ---
 

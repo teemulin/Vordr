@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -25,6 +25,29 @@ describe("Fastify Server", () => {
     expect(response.headers["content-type"]).toContain("application/json");
 
     expect(response.json()).toMatchObject({ status: "ok", version: expect.any(String) });
+    const rootPackage: { version: string } = JSON.parse(readFileSync("package.json", "utf8"));
+    const webPackage: { version: string } = JSON.parse(readFileSync("apps/web/package.json", "utf8"));
+    expect(response.json().version).toBe(rootPackage.version);
+    expect(webPackage.version).toBe(rootPackage.version);
+  });
+
+  it("applies security headers to health, API, and error responses", async () => {
+    app = buildServer(":memory:");
+    for (const url of ["/health", "/api/auth/session", "/does-not-exist"]) {
+      const response = await app.inject({ method: "GET", url });
+      expect(response.statusCode).toBe(url === "/does-not-exist" ? 404 : 200);
+      expect(response.headers["content-security-policy"]).toContain("default-src 'self'");
+      expect(response.headers["content-security-policy"]).toContain("connect-src 'self'");
+      expect(response.headers["content-security-policy"]?.split(";")).toContain("style-src 'self'");
+      expect(response.headers["content-security-policy"]?.split(";")).toContain("font-src 'self'");
+      expect(response.headers["content-security-policy"]?.split(";")).toContain("img-src 'self'");
+      expect(response.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+      expect(response.headers["content-security-policy"]).not.toContain("upgrade-insecure-requests");
+      expect(response.headers["x-content-type-options"]).toBe("nosniff");
+      expect(response.headers["x-frame-options"]).toBe("DENY");
+      expect(response.headers["referrer-policy"]).toBe("no-referrer");
+      expect(response.headers["strict-transport-security"]).toBeUndefined();
+    }
   });
 
   it("initializes the database once at startup, not during HTTP requests", async () => {

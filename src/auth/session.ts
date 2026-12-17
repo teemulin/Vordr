@@ -34,6 +34,7 @@ export function configureAuthentication(
   getPasswordHash: () => string | undefined,
 ): (request: FastifyRequest) => AbortSignal | undefined {
   const sessions = new Map<string, ActiveSession>();
+  const auditedRequests = new WeakSet<FastifyRequest>();
 
   function revokeSession(id: string | undefined): void {
     if (id === undefined) {
@@ -71,6 +72,20 @@ export function configureAuthentication(
       if (request.method === "POST" && !isLocalOrigin(request)) {
         return reply.code(403).send({ error: "Forbidden" });
       }
+    });
+
+    auth.addHook("onSend", async (request, reply) => {
+      const path = request.routeOptions.url;
+      if (auditedRequests.has(request) || request.method !== "POST" ||
+          (path !== "/api/auth/login" && path !== "/api/auth/logout")) {
+        return;
+      }
+
+      auditedRequests.add(request);
+      const event = path === "/api/auth/login" ? "auth.login" : "auth.logout";
+      const outcome = reply.statusCode >= 500 ? "error" : reply.statusCode === 429 ? "rate_limited" :
+        reply.statusCode >= 400 ? "rejected" : "completed";
+      app.log.info({ event, outcome }, "Authentication audit");
     });
 
     auth.get("/session", async (request) => ({

@@ -2,7 +2,7 @@
 
 **Version:** 0.1
 **Status:** Active
-**Last Updated:** 2026-07-31
+**Last Updated:** 2026-12-17
 **Owner:** Vörðr Project
 
 ---
@@ -37,7 +37,7 @@ Establish a professional engineering foundation for the project.
 
 ## Release
 
-**v0.1 Foundation**
+**v0.1.0 Initial Public Preview** (combined Foundation and Walking Skeleton)
 
 ---
 
@@ -58,7 +58,7 @@ Deliver the first working end-to-end application.
 
 ## Release
 
-**v0.2 Camera**
+**v0.1.0 Initial Public Preview** (combined Foundation and Walking Skeleton)
 
 ---
 
@@ -79,7 +79,7 @@ Secure the application before enabling remote access.
 
 ## Release
 
-**v0.3 Authentication**
+**v0.2.0 Authentication** (planned)
 
 ---
 
@@ -99,7 +99,7 @@ Provide secure remote connectivity.
 
 ## Release
 
-**v0.4 Remote Access**
+**v0.3.0 Remote Access** (planned)
 
 ---
 

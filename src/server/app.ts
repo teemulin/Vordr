@@ -1,3 +1,4 @@
+import helmet from "@fastify/helmet";
 import staticPlugin from "@fastify/static";
 import Fastify, { type FastifyInstance } from "fastify";
 import { STATUS_CODES } from "node:http";
@@ -32,6 +33,24 @@ export function buildServer(databasePath = databaseConfig.path): FastifyInstance
 
   app.addHook("onClose", async () => {
     database?.close();
+  });
+
+  app.register(helmet, {
+    hsts: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'"],
+        fontSrc: ["'self'"],
+        imgSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        frameAncestors: ["'none'"],
+        upgradeInsecureRequests: null,
+      },
+    },
+    frameguard: { action: "deny" },
+    referrerPolicy: { policy: "no-referrer" },
   });
 
   const getSessionSignal = configureAuthentication(app, () => {
