@@ -19,7 +19,7 @@ The project emphasizes modern software engineering practices, security by defaul
 
 **Current milestone:** Sprint 3 – Remote Access planning
 
-The next planned release is v0.3.0. The latest published release is v0.2.0.
+The next planned release is v0.4.0. The latest published release is v0.3.0.
 The project is currently under active development.
 
 ## 🛠 Technology Stack
