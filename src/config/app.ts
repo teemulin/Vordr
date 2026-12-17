@@ -4,7 +4,7 @@ export interface AppConfig {
   readonly nodeEnv: string;
 }
 
-export const APP_VERSION = "0.1.0";
+export const APP_VERSION = "0.2.0";
 
 export const appConfig: AppConfig = Object.freeze({
   host: "127.0.0.1",

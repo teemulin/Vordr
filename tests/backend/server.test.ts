@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -25,6 +25,10 @@ describe("Fastify Server", () => {
     expect(response.headers["content-type"]).toContain("application/json");
 
     expect(response.json()).toMatchObject({ status: "ok", version: expect.any(String) });
+    const rootPackage: { version: string } = JSON.parse(readFileSync("package.json", "utf8"));
+    const webPackage: { version: string } = JSON.parse(readFileSync("apps/web/package.json", "utf8"));
+    expect(response.json().version).toBe(rootPackage.version);
+    expect(webPackage.version).toBe(rootPackage.version);
   });
 
   it("applies security headers to frontend, API, and error responses", async () => {

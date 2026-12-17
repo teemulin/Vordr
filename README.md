@@ -19,6 +19,7 @@ The project emphasizes modern software engineering practices, security by defaul
 
 **Current milestone:** Sprint 2 – Authentication
 
+The next planned release is v0.2.0. The latest published release is v0.1.0.
 The project is currently under active development.
 
 ## 🛠 Technology Stack
@@ -79,7 +80,7 @@ connections are rejected until a slot is available. The current protocol support
 
 | Client message | Server response |
 | --- | --- |
-| `{ "type": "hello" }` | `{ "type": "hello", "version": "0.1.0", "peerCount": 1 }` (count varies) |
+| `{ "type": "hello" }` | `{ "type": "hello", "version": "0.2.0", "peerCount": 1 }` (count varies) |
 | `{ "type": "ping" }` | `{ "type": "pong" }` |
 
 The server relays `offer`, `answer` and `ice-candidate` messages, and sends

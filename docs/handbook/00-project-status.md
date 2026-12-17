@@ -1,111 +1,31 @@
 # Project Status
 
-**Version:** 0.1  
-**Status:** Active  
-**Last Updated:** 2026-07-31  
+**Status:** Active
+**Last Updated:** 2026-12-17
 **Owner:** Vörðr Project
 
----
+## Releases
 
-## Current Release
+The latest published release is **v0.1.0 Initial Public Preview**, combining
+Foundation and the Walking Skeleton. The next planned release is
+**v0.2.0 Authentication**; it has not yet been published.
 
-**Release:** v0.1 Foundation
+## Current Sprint: Authentication
 
-The project is currently establishing its engineering foundation before feature development begins.
+The application has a local administrator account, SQLite storage, Argon2id
+password hashing, encrypted revocable sessions, login rate limiting, structured
+authentication audit events, and HTTP security headers. Access to camera
+signaling requires an authenticated session.
 
-The objective of this release is to create a professional, maintainable, and secure development environment that all future work will build upon.
+The application binds to loopback only. Audit events go to the application log;
+operators are responsible for log collection and retention. The project is
+not yet ready for remote deployment.
 
----
+Backend tests and Chromium end-to-end tests run in GitHub Actions alongside
+type checking, linting, and production builds.
 
-## Current Sprint
+## Next Milestone: Remote Access
 
-**Sprint:** Foundation
-
-### Primary Objective
-
-Complete the repository bootstrap and establish engineering standards.
-
----
-
-## Current Development Status
-
-### Completed
-
-- Repository created
-- GitHub Community Health files
-- MIT license
-- Node.js 24 LTS
-- pnpm workspace
-- TypeScript configuration
-- Fastify bootstrap
-- Initial `/health` endpoint with status and version metadata
-- Development environment verified
-- Engineering Handbook started
-- AI task workflow introduced
-
----
-
-### In Progress
-
-- Engineering Handbook
-- Architecture documentation
-- Initial ADR collection
-- Task specifications
-
----
-
-### Next Tasks
-
-- TASK-004 Repository metadata
-- TASK-005 Architecture Decision Records (ADR)
-- TASK-006 Logging foundation
-- TASK-007 Testing foundation
-
----
-
-## Current Technology Stack
-
-| Area | Technology |
-|------|------------|
-| Runtime | Node.js 24 LTS |
-| Language | TypeScript |
-| Package Manager | pnpm |
-| Backend | Fastify |
-| Version Control | Git + GitHub |
-
-Additional technologies will be introduced incrementally as the project evolves.
-
----
-
-## Branch Strategy
-
-The main branch should always remain stable.
-
-Development is performed through feature branches.
-
-Example:
-
-- feature/repository-bootstrap
-- feature/authentication
-- feature/webrtc-signaling
-
----
-
-## Definition of Success
-
-The Foundation release is complete when:
-
-- Repository structure is finalized
-- Engineering standards are documented
-- Handbook is established
-- Task workflow is operational
-- Development environment is reproducible
-- Initial architecture documentation exists
-
----
-
-## Notes
-
-This document represents the current state of the project.
-
-It should be updated whenever the active release, sprint, roadmap, or development status changes.
+Plan HTTPS and secure deployment behind Tailscale or Cloudflare Tunnel, including
+origin validation, documentation, and security verification. Remote access is
+planned for v0.3.0.
