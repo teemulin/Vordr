@@ -169,7 +169,33 @@ describe("administrator authentication", () => {
     expect(serialized).not.toContain(password);
     expect(serialized).not.toContain(rejectedPassword);
     expect(serialized).not.toContain(cookie.value);
+    expect(serialized).not.toContain(encodeURIComponent(cookie.value));
     expect(serialized).not.toContain(remoteAddress);
+  });
+
+  it("audits password lookup errors without logging the password", async () => {
+    await app.ready();
+    const database = openDatabase(join(directory, "test.db"));
+    try {
+      database.exec("DROP TABLE administrator");
+    } finally {
+      database.close();
+    }
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      headers,
+      payload: { password },
+    });
+
+    expect(response.statusCode).toBe(500);
+    const records: { msg?: string; event?: string; outcome?: string }[] = logRecords
+      .join("").trim().split("\n").map((line) => JSON.parse(line));
+    const events = records.filter((record) => record.msg === "Authentication audit" && record.event === "auth.login");
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ event: "auth.login", outcome: "error" });
+    expect(logRecords.join("")).not.toContain(password);
   });
 
   it("audits session replacement when the client disconnects during verification", async () => {

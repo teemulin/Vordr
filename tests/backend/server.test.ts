@@ -38,6 +38,7 @@ describe("Fastify Server", () => {
       expect(response.statusCode).toBe(url === "/does-not-exist" ? 404 : 200);
       expect(response.headers["content-security-policy"]).toContain("default-src 'self'");
       expect(response.headers["content-security-policy"]).toContain("connect-src 'self'");
+      expect(response.headers["content-security-policy"]?.split(";")).toContain("style-src 'self'");
       expect(response.headers["content-security-policy"]?.split(";")).toContain("font-src 'self'");
       expect(response.headers["content-security-policy"]?.split(";")).toContain("img-src 'self'");
       expect(response.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
