@@ -1,5 +1,6 @@
 import websocket from "@fastify/websocket";
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest } from "fastify";
+import { isLocalOrigin } from "../auth/session.js";
 import { APP_VERSION } from "../config/app.js";
 import type { ClientMessage, ServerMessage } from "../protocol/websocket.js";
 
@@ -7,6 +8,10 @@ type ConnectedSocket = {
   readonly readyState: number;
   send: (data: string) => void;
 };
+
+interface WebSocketOptions {
+  readonly getSessionSignal: (request: FastifyRequest) => AbortSignal | undefined;
+}
 
 function isClientMessage(value: unknown): value is ClientMessage {
   if (typeof value !== "object" || value === null || !("type" in value)) {
@@ -66,15 +71,61 @@ function createResponse(
   return { type: "pong" };
 }
 
-export const websocketPlugin: FastifyPluginAsync = async (app) => {
+export const websocketPlugin: FastifyPluginAsync<WebSocketOptions> = async (app, { getSessionSignal }) => {
   await app.register(websocket);
   const clients = new Set<ConnectedSocket>();
 
-  app.get("/ws", { websocket: true }, (socket) => {
+  function broadcast(sender: ConnectedSocket, message: ServerMessage): void {
+    const payload = JSON.stringify(message);
+    for (const client of clients) {
+      if (client !== sender && client.readyState === 1) {
+        client.send(payload);
+      }
+    }
+  }
+
+  app.get("/ws", {
+    websocket: true,
+    preValidation: async (request, reply) => {
+      if (!isLocalOrigin(request)) {
+        return reply.code(403).send({ error: "Forbidden" });
+      }
+      if (!getSessionSignal(request)) {
+        return reply.code(401).send({ error: "Unauthorized" });
+      }
+      if (clients.size >= 2) {
+        return reply.code(503).send({ error: "Signaling capacity reached" });
+      }
+    },
+  }, (socket, request) => {
+    const session = getSessionSignal(request);
+    if (!session) {
+      socket.close(1008, "Session ended");
+      return;
+    }
+    if (clients.size >= 2) {
+      socket.close(1013, "Signaling capacity reached");
+      return;
+    }
     clients.add(socket);
     app.log.info("WebSocket client connected");
 
+    const disconnect = (): void => {
+      if (clients.delete(socket)) {
+        broadcast(socket, { type: "peer-left" });
+        app.log.info("WebSocket client disconnected");
+      }
+    };
+    const endSession = (): void => {
+      disconnect();
+      socket.close(1008, "Session ended");
+    };
+    session.addEventListener("abort", endSession, { once: true });
+
     socket.on("message", (data: unknown) => {
+      if (session.aborted) {
+        return;
+      }
       let message: unknown;
 
       try {
@@ -96,19 +147,12 @@ export const websocketPlugin: FastifyPluginAsync = async (app) => {
         return;
       }
 
-      const signalingMessage: ServerMessage = message;
-      const payload = JSON.stringify(signalingMessage);
-
-      for (const client of clients) {
-        if (client !== socket && client.readyState === 1) {
-          client.send(payload);
-        }
-      }
+      broadcast(socket, message);
     });
 
     socket.on("close", () => {
-      clients.delete(socket);
-      app.log.info("WebSocket client disconnected");
+      session.removeEventListener("abort", endSession);
+      disconnect();
     });
   });
 };

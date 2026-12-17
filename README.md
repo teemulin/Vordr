@@ -17,7 +17,7 @@ The project emphasizes modern software engineering practices, security by defaul
 
 ## 🚧 Project Status
 
-**Current milestone:** Sprint 1 – Walking-skeleton
+**Current milestone:** Sprint 2 – Authentication
 
 The project is currently under active development.
 
@@ -43,21 +43,48 @@ pnpm typecheck
 pnpm build
 ```
 
-The frontend lives in `apps/web`. Start its Vite development server with:
+To run the full application locally, build it and create the administrator
+account once. In Bash, read the password without echoing it or passing it as a
+command-line argument:
 
-```sh
-pnpm --filter @vordr/web dev
+```bash
+pnpm build
+IFS= read -rsp 'Administrator password: ' vordr_password
+printf '%s\n' "$vordr_password" | pnpm admin:create
+unset vordr_password
+pnpm start
 ```
+
+Use a password of 12–128 characters. Open `http://127.0.0.1:3000` and sign in to
+use the camera. The server binds to loopback only; tunnel and HTTPS support are
+not part of this milestone. Sessions expire after eight hours and are invalidated
+on sign-out or server restart.
+
+### Authentication API
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /health` | Public health and version metadata |
+| `GET /api/auth/session` | Returns `{ "authenticated": true }` or `{ "authenticated": false }` |
+| `POST /api/auth/login` | Accepts JSON `{ "password": "…" }`; returns `204` and a secure session cookie, `401` for invalid credentials, or `429` when rate limited |
+| `POST /api/auth/logout` | Returns `204`, revokes the current session and closes its signaling connections |
+
+POST requests and WebSocket upgrades require a matching loopback origin.
 
 ## WebSocket protocol
 
-The server exposes a WebSocket endpoint at `/ws`. Messages are JSON objects with
-a `type` field. The current protocol supports:
+The server exposes `/ws` to signed-in browsers. Messages are JSON objects with
+a `type` field. At most two signaling clients can connect at once; additional
+connections are rejected until a slot is available. The current protocol supports:
 
 | Client message | Server response |
 | --- | --- |
-| `{ "type": "hello" }` | `{ "type": "hello", "version": "0.1.0" }` |
+| `{ "type": "hello" }` | `{ "type": "hello", "version": "0.1.0", "peerCount": 1 }` (count varies) |
 | `{ "type": "ping" }` | `{ "type": "pong" }` |
+
+The server relays `offer`, `answer` and `ice-candidate` messages, and sends
+`peer-left` when a client disconnects so remaining clients close their peer
+connections and stop their camera tracks.
 
 Unknown message types receive `{ "type": "error", "message": "Unknown message type" }`.
 Invalid JSON closes the connection.

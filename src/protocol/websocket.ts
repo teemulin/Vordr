@@ -14,6 +14,7 @@ export type ClientMessage =
 export type ServerMessage =
   | { readonly type: "hello"; readonly version: string; readonly peerCount: number }
   | { readonly type: "pong" }
+  | { readonly type: "peer-left" }
   | { readonly type: "offer"; readonly sdp: string }
   | { readonly type: "answer"; readonly sdp: string }
   | {

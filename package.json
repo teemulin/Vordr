@@ -32,17 +32,33 @@
     "build": "pnpm run build:server && pnpm --filter @vordr/web build",
     "build:server": "tsc",
     "start": "node dist/index.js",
+    "admin:create": "node dist/create-admin.js",
     "typecheck": "pnpm run typecheck:server && pnpm --filter @vordr/web typecheck",
-    "typecheck:server": "tsc --noEmit"
+    "typecheck:server": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/backend",
+    "test:e2e": "playwright test",
+    "test:watch": "vitest",
+    "test:ui": "vitest --ui"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.62.1",
     "@types/node": "^24.0.0",
+    "@vitest/ui": "^4.1.10",
+    "eslint": "^10.8.1",
     "tsx": "^4.23.1",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.67.0",
+    "vitest": "^4.1.10"
   },
   "dependencies": {
+    "@fastify/rate-limit": "11.3.0",
+    "@fastify/secure-session": "8.4.2",
     "@fastify/static": "^10.1.2",
     "@fastify/websocket": "^11.3.0",
+    "@node-rs/argon2": "2.2.2",
     "fastify": "^5.12.5"
   }
 }
