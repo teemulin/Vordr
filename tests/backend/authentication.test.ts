@@ -2,10 +2,30 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Writable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdministrator, getAdministratorHash, initializeAdministratorTable } from "../../src/auth/administrator.js";
 import { openDatabase } from "../../src/database/index.js";
 import { buildServer } from "../../src/server/app.js";
+
+const logRecords = vi.hoisted(() => [] as string[]);
+
+vi.mock("../../src/server/logger.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../src/server/logger.js")>();
+  return {
+    loggerOptions: {
+      ...original.loggerOptions,
+      logger: {
+        stream: new Writable({
+          write(chunk: Buffer, _encoding, callback) {
+            logRecords.push(chunk.toString());
+            callback();
+          },
+        }),
+      },
+    },
+  };
+});
 
 const headers = { host: "127.0.0.1:3000", origin: "http://127.0.0.1:3000" };
 
@@ -15,6 +35,7 @@ describe("administrator authentication", () => {
   let password: string;
 
   beforeEach(async () => {
+    logRecords.length = 0;
     directory = mkdtempSync(join(tmpdir(), "vordr-auth-test-"));
     const databasePath = join(directory, "test.db");
     const database = openDatabase(databasePath);
@@ -89,45 +110,44 @@ describe("administrator authentication", () => {
   });
 
   it("audits authentication outcomes without logging credentials or session tokens", async () => {
-    const audit = vi.spyOn(app.log, "info");
-    try {
-      const login = (attempt: string) => app.inject({
-        method: "POST",
-        url: "/api/auth/login",
-        headers,
-        payload: { password: attempt },
-      });
+    const remoteAddress = "203.0.113.42";
+    const login = (attempt: string) => app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      headers,
+      remoteAddress,
+      payload: { password: attempt },
+    });
 
-      const rejectedPassword = randomUUID();
-      expect((await login(rejectedPassword)).statusCode).toBe(401);
-      const signedIn = await login(password);
-      expect(signedIn.statusCode).toBe(204);
-      const cookie = signedIn.cookies[0];
-      if (!cookie) {
-        throw new Error("Login did not set a cookie");
-      }
-      const sessionHeaders = { ...headers, cookie: `${cookie.name}=${encodeURIComponent(cookie.value)}` };
-      expect((await app.inject({ method: "POST", url: "/api/auth/logout", headers: sessionHeaders })).statusCode).toBe(204);
-      for (let index = 0; index < 3; index += 1) {
-        expect((await login(rejectedPassword)).statusCode).toBe(401);
-      }
-      expect((await login(password)).statusCode).toBe(429);
-
-      const events = audit.mock.calls.filter((call) => call[1] === "Authentication audit");
-      expect(events.map((call) => call[0])).toEqual([
-        { event: "auth.login", outcome: "rejected" },
-        { event: "auth.login", outcome: "completed" },
-        { event: "auth.logout", outcome: "completed" },
-        ...Array.from({ length: 3 }, () => ({ event: "auth.login", outcome: "rejected" })),
-        { event: "auth.login", outcome: "rate_limited" },
-      ]);
-      const serialized = JSON.stringify(audit.mock.calls);
-      expect(serialized).not.toContain(password);
-      expect(serialized).not.toContain(rejectedPassword);
-      expect(serialized).not.toContain(cookie.value);
-      expect(serialized).not.toContain("127.0.0.1");
-    } finally {
-      audit.mockRestore();
+    const rejectedPassword = randomUUID();
+    expect((await login(rejectedPassword)).statusCode).toBe(401);
+    const signedIn = await login(password);
+    expect(signedIn.statusCode).toBe(204);
+    const cookie = signedIn.cookies[0];
+    if (!cookie) {
+      throw new Error("Login did not set a cookie");
     }
+    const sessionHeaders = { ...headers, cookie: `${cookie.name}=${encodeURIComponent(cookie.value)}` };
+    expect((await app.inject({ method: "POST", url: "/api/auth/logout", headers: sessionHeaders, remoteAddress })).statusCode).toBe(204);
+    for (let index = 0; index < 3; index += 1) {
+      expect((await login(rejectedPassword)).statusCode).toBe(401);
+    }
+    expect((await login(password)).statusCode).toBe(429);
+
+    const records: { msg?: string; event?: string; outcome?: string }[] = logRecords
+      .join("").trim().split("\n").map((line) => JSON.parse(line));
+    const events = records.filter((record) => record.msg === "Authentication audit");
+    expect(events.map(({ event, outcome }) => ({ event, outcome }))).toEqual([
+      { event: "auth.login", outcome: "rejected" },
+      { event: "auth.login", outcome: "completed" },
+      { event: "auth.logout", outcome: "completed" },
+      ...Array.from({ length: 3 }, () => ({ event: "auth.login", outcome: "rejected" })),
+      { event: "auth.login", outcome: "rate_limited" },
+    ]);
+    const serialized = logRecords.join("");
+    expect(serialized).not.toContain(password);
+    expect(serialized).not.toContain(rejectedPassword);
+    expect(serialized).not.toContain(cookie.value);
+    expect(serialized).not.toContain(remoteAddress);
   });
 });
