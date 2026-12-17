@@ -43,7 +43,20 @@ async function signIn(page: Page, url: string, password: string): Promise<void> 
 }
 
 test("blocks anonymous camera access and signaling upgrades", async ({ page }) => {
-  await page.goto("/");
+  const response = await page.goto("/");
+  expect(response?.status()).toBe(200);
+  const responseHeaders = response?.headers();
+  const policy = responseHeaders?.["content-security-policy"]?.split(";");
+  expect(policy).toContain("default-src 'self'");
+  expect(policy).toContain("connect-src 'self'");
+  expect(policy).toContain("font-src 'self'");
+  expect(policy).toContain("img-src 'self'");
+  expect(policy).toContain("frame-ancestors 'none'");
+  expect(policy).not.toContain("upgrade-insecure-requests");
+  expect(responseHeaders?.["x-content-type-options"]).toBe("nosniff");
+  expect(responseHeaders?.["x-frame-options"]).toBe("DENY");
+  expect(responseHeaders?.["referrer-policy"]).toBe("no-referrer");
+  expect(responseHeaders?.["strict-transport-security"]).toBeUndefined();
   await expect(page.getByLabel("Administrator password")).toBeVisible();
   await expect(page.getByRole("button", { name: "Start Camera" })).toHaveCount(0);
 

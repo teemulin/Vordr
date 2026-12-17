@@ -31,13 +31,15 @@ describe("Fastify Server", () => {
     expect(webPackage.version).toBe(rootPackage.version);
   });
 
-  it("applies security headers to frontend, API, and error responses", async () => {
+  it("applies security headers to health, API, and error responses", async () => {
     app = buildServer(":memory:");
-    for (const url of ["/", "/api/auth/session", "/does-not-exist"]) {
+    for (const url of ["/health", "/api/auth/session", "/does-not-exist"]) {
       const response = await app.inject({ method: "GET", url });
       expect(response.statusCode).toBe(url === "/does-not-exist" ? 404 : 200);
       expect(response.headers["content-security-policy"]).toContain("default-src 'self'");
       expect(response.headers["content-security-policy"]).toContain("connect-src 'self'");
+      expect(response.headers["content-security-policy"]?.split(";")).toContain("font-src 'self'");
+      expect(response.headers["content-security-policy"]?.split(";")).toContain("img-src 'self'");
       expect(response.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
       expect(response.headers["content-security-policy"]).not.toContain("upgrade-insecure-requests");
       expect(response.headers["x-content-type-options"]).toBe("nosniff");
