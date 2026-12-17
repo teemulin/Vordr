@@ -7,7 +7,7 @@ export interface AppConfig {
 export const APP_VERSION = "0.1.0";
 
 export const appConfig: AppConfig = Object.freeze({
-  host: "0.0.0.0",
+  host: "127.0.0.1",
   port: 3000,
   nodeEnv: "development",
 });
