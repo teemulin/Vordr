@@ -61,6 +61,10 @@ use the camera. The server binds to loopback only; tunnel and HTTPS support are
 not part of this milestone. Sessions expire after eight hours and are invalidated
 on sign-out or server restart.
 
+Chromium is the supported and tested browser. The browser must allow WebSocket
+connections under CSP `connect-src 'self'`; browsers that do not match
+WebSockets against `'self'` cannot use camera signaling.
+
 ### Authentication API
 
 | Endpoint | Behavior |
