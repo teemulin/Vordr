@@ -201,11 +201,25 @@ describe("administrator authentication", () => {
     });
     client.on("error", () => {});
 
+    const waitForEvent = async (event: Promise<void>, description: string): Promise<void> => {
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          event,
+          new Promise<never>((_, reject) => {
+            timeout = setTimeout(() => reject(new Error(`Timed out waiting for ${description}`)), 3000);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timeout);
+      }
+    };
+
     try {
       client.end(body);
-      await verificationStarted;
+      await waitForEvent(verificationStarted, "password verification to start");
       client.destroy();
-      await connectionClosed;
+      await waitForEvent(connectionClosed, "the connection to close");
       releaseVerification();
 
       await vi.waitFor(() => {
@@ -218,5 +232,5 @@ describe("administrator authentication", () => {
       client.destroy();
       releaseVerification();
     }
-  });
+  }, 15000);
 });
