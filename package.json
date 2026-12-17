@@ -59,6 +59,6 @@
     "@fastify/static": "^10.1.2",
     "@fastify/websocket": "^11.3.0",
     "@node-rs/argon2": "2.2.2",
-    "fastify": "^5.12.5"
+    "fastify": "^5.12.6"
   }
 }
