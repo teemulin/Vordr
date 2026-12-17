@@ -64,6 +64,8 @@ export function buildServer(databasePath = databaseConfig.path): FastifyInstance
   app.register(staticPlugin, {
     root: resolve(import.meta.dirname, "../../apps/web/dist"),
     prefix: "/",
+    // Preserve the v10 behavior for existing deployments.
+    dotfiles: "allow",
   });
 
   app.get("/health", async () => ({ status: "ok", version: APP_VERSION }));

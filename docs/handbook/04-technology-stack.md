@@ -19,7 +19,7 @@ Introducing new frameworks, libraries, or development tools should be carefully 
 
 | Area | Technology |
 |------|------------|
-| Runtime | Node.js 24 LTS |
+| Runtime | Node.js 26 LTS |
 | Language | TypeScript |
 | Package Manager | pnpm |
 | Backend | Fastify |

@@ -30,7 +30,7 @@ Establish a professional engineering foundation for the project.
 - Engineering Handbook
 - AGENTS.md
 - GitHub Community Health files
-- Node.js 24 LTS
+- Node.js 24 LTS (initial project bootstrap)
 - pnpm workspace
 - Initial project structure
 - Initial implementation tasks

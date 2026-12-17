@@ -44,7 +44,7 @@ Never trade long-term maintainability for short-term convenience.
 
 Runtime
 
-- Node.js 24 LTS
+- Node.js 26 LTS
 
 Language
 
