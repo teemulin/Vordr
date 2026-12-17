@@ -49,7 +49,7 @@ command-line argument:
 
 ```bash
 pnpm build
-read -rsp 'Administrator password: ' vordr_password
+IFS= read -rsp 'Administrator password: ' vordr_password
 printf '%s\n' "$vordr_password" | pnpm admin:create
 unset vordr_password
 pnpm start
