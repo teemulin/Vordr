@@ -117,6 +117,16 @@ Examples include:
 - Camera streams
 - Personal information
 
+Authentication requests emit structured `auth.login` and `auth.logout` audit
+events with an outcome (`completed`, `rejected`, `rate_limited`, or `error`).
+These events contain no passwords, session identifiers, IP addresses, or
+request bodies. A completed logout records that the request completed, not
+that a previously authenticated session existed. Default request logging is
+disabled to avoid recording client addresses. Audit events use the Pino
+application log; operators must configure collection, access control,
+retention, and monitoring in their deployment environment. This is not a
+tamper-proof audit trail.
+
 ---
 
 ## Database Security

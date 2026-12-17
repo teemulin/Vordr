@@ -73,6 +73,18 @@ export function configureAuthentication(
       }
     });
 
+    auth.addHook("onResponse", async (request, reply) => {
+      const path = request.routeOptions.url;
+      if (request.method !== "POST" || (path !== "/api/auth/login" && path !== "/api/auth/logout")) {
+        return;
+      }
+
+      const event = path === "/api/auth/login" ? "auth.login" : "auth.logout";
+      const outcome = reply.statusCode >= 500 ? "error" : reply.statusCode === 429 ? "rate_limited" :
+        reply.statusCode >= 400 ? "rejected" : "completed";
+      app.log.info({ event, outcome }, "Authentication audit");
+    });
+
     auth.get("/session", async (request) => ({
       authenticated: getSessionSignal(request) !== undefined,
     }));
