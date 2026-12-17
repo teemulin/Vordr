@@ -79,7 +79,8 @@ Secure the application before enabling remote access.
 
 ## Release
 
-**v0.2.0 Authentication** (planned)
+**v0.2.0 Authentication** (released). The subsequent **v0.3.0** release is
+planned for Node.js 26 and dependency updates.
 
 ---
 
@@ -99,7 +100,7 @@ Provide secure remote connectivity.
 
 ## Release
 
-**v0.3.0 Remote Access** (planned)
+**v0.4.0 Remote Access** (planned)
 
 ---
 
