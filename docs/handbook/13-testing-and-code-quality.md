@@ -164,10 +164,10 @@ Features:
 
 **Browser Installation:**
 
-Playwright requires browser binaries. Install with:
+Playwright requires the full Chromium browser. Install it with:
 
 ```bash
-pnpm exec playwright install
+pnpm exec playwright install chromium
 ```
 
 ---
@@ -232,7 +232,11 @@ pnpm build
 
 ## CI/CD Compatibility
 
-The testing and linting infrastructure is designed for CI/CD environments.
+The GitHub Actions workflow `.github/workflows/ci.yml` runs for pull requests
+and pushes to `main`. It installs dependencies from the lockfile, type-checks
+source and tests, runs ESLint and the production build, and executes the
+backend and browser tests. On failure it uploads the Playwright HTML report
+when one exists, retaining it for seven days.
 
 In CI:
 - Tests run in non-interactive mode
