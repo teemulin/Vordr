@@ -6,11 +6,11 @@
 
 ## Releases
 
-The latest published release is **v0.1.0 Initial Public Preview**, combining
-Foundation and the Walking Skeleton. The next planned release is
-**v0.2.0 Authentication**; it has not yet been published.
+The latest published release is **v0.2.0 Authentication**. The next planned
+release is **v0.3.0**, covering the Node.js 26 and dependency updates; it has
+not yet been published.
 
-## Current Sprint: Authentication
+## Current Sprint: Remote Access Planning
 
 The application has a local administrator account, SQLite storage, Argon2id
 password hashing, encrypted revocable sessions, login rate limiting, structured
@@ -28,4 +28,4 @@ type checking, linting, and production builds.
 
 Plan HTTPS and secure deployment behind Tailscale or Cloudflare Tunnel, including
 origin validation, documentation, and security verification. Remote access is
-planned for v0.3.0.
+planned for v0.4.0.
