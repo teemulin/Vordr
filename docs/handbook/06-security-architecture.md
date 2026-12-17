@@ -156,7 +156,10 @@ Examples include:
 - Referrer Policy
 - Frame protection
 
-Helmet is used to simplify secure defaults.
+Helmet applies a same-origin Content Security Policy, frame protection, MIME
+sniffing protection, and a no-referrer policy. HTTPS-only headers and automatic
+HTTPS upgrades are not enabled for the current loopback HTTP deployment.
+Revisit those policies when HTTPS and remote access are introduced.
 
 ---
 

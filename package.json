@@ -54,6 +54,7 @@
     "vitest": "^4.1.11"
   },
   "dependencies": {
+    "@fastify/helmet": "13.2.1",
     "@fastify/rate-limit": "11.3.0",
     "@fastify/secure-session": "8.4.2",
     "@fastify/static": "^10.1.2",
