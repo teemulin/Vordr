@@ -48,6 +48,33 @@ it does not claim that remote access currently works.
   must be reviewed and verified before enabling it. No paid services or
   external relay are introduced.
 
+### Supported deployment boundary and residual risk
+
+The intended v0.4 deployment is personal use by one operator on a host and
+two browser devices they administer. A separate dedicated host is not
+required, but its OS, installed software, local users and proxy configuration
+must be trusted. The following defines the scope that the maintainer must
+accept before implementation:
+
+| Boundary | In scope | Not in scope / residual risk |
+| --- | --- | --- |
+| Host and upstream | Single trusted host; one TLS-terminating Serve process forwarding to IPv4 loopback; protect host accounts and service configuration | Loopback does not isolate hostile processes. A compromised host or proxy can read credentials/signaling and modify the served client. Multi-tenant hosts, untrusted local users, extra proxy hops and independent proxy authentication are not supported. |
+| Network access | Explicitly approved sender/viewer devices and the service; restrict access to the HTTPS service and the necessary peer-to-peer paths | Neither provider membership nor a claimed forwarded address proves device identity to Vörðr. Without a verified restrictive network policy, remain local-only. Do not authorize the entire tailnet just to pass the pilot. |
+| Application access | Both peers sign in as the single administrator; a separate, revocable session in each browser; two signaling slots | There is no per-device authorization, named viewer role or permission separation within the application. An admitted browser with valid credentials is trusted as the same operator; sharing credentials with other people is outside the model. |
+| Camera and media | Capture only by deliberate local action on a consented device; verify a private, approved peer path | HTTPS alone is not proof of the media route. A modified browser or a receiver can retain media/recordings; there is no remote enforcement against a compromised endpoint or independent peer identity protocol. |
+| Metadata and availability | Private access, encrypted media, category-only audit and one shared login rate-limit bucket | The TLS proxy can inspect signaling and credentials; the provider can observe connection metadata and certificate names are public. An admitted device can temporarily consume the shared login quota or the two signaling slots. |
+
+The availability trade-off is intentional for a single operator. A
+rate-limited login can be retried after the limit expires; a slot is
+released when its connection is closed or its session revoked/expired. If
+an admitted device is no longer trusted, stop capture, remove its network
+access, revoke the affected sessions (restart the service if necessary) and
+keep remote access disabled if credential compromise is suspected until
+secure local account recovery is complete. The current provisioning command
+does not rotate credentials. Do not bypass the rate limit or capacity cap. Multi-user isolation, untrusted-host hardening or
+higher availability require a separate reviewed decision rather than
+expanding this contract silently.
+
 ### Explicit configuration and canonical origin (04-D)
 
 | Mode | Configuration | Expected browser origin | Listen address |
@@ -163,14 +190,26 @@ browser A <----------------- WebRTC ICE + DTLS-SRTP media -----------------> bro
 Signaling carries offers, answers and ICE candidates, not video. Browser
 WebRTC media is protected by DTLS-SRTP; the application and signaling
 service are trusted to coordinate the intended peers. The media path may
-use a viable peer-to-peer route (tailnet or authorized local network);
-successful HTTPS/WSS does not prove that the selected route passes media,
-or that all media traverses the tailnet. Do not add a public STUN/TURN
-server, central relay, public port or paid NAT traversal in 04-D. Evaluate
-the actual selected candidate type and network class separately in 04-E
-without publishing addresses or SDP. If there is no viable private,
-authorized path, report the limitation; decide on additional connectivity
-in 05-B rather than weakening the trust boundary.
+use a viable peer-to-peer route, but the first pilot must use an authorized
+tailnet path; an operator-approved
+trusted LAN path is a separate, explicitly labelled test case. Neither a
+public-internet candidate pair nor an unapproved network/relay path is an
+accepted deployment. A tailnet path may itself ride over a provider-managed
+encrypted [DERP relay](https://tailscale.com/docs/reference/derp-servers);
+this does not authorize an application-level media relay. Do not assume the browser selects the tailnet interface
+just because signaling used Serve. In 04-E verify the selected candidate pair
+and its network class using browser connection statistics and local network
+evidence, without publishing addresses or SDP. If the route cannot be
+determined or cannot be verified as authorized, treat that combination as
+unsupported, stop capture and do not release it. Do not add a public
+STUN/TURN server, central relay, public port or paid NAT traversal in 04-D.
+
+The application does not currently enforce an ICE interface allow-list and
+cannot guarantee that a browser never tries another candidate. The operator
+must restrict the allowed network paths outside the application. Where that
+restriction or route verification is not practical, defer support to 05-B;
+do not weaken the boundary or promise tailnet-only routing. Successful
+HTTPS/WSS and independently verified private media are both required.
 
 The backend does not capture, store or relay video. Keep audit events
 category/outcome only. No raw passwords, session identifiers/cookies,
@@ -201,6 +240,28 @@ actual private provider, separate real devices and explicit consent; it is
 a release gate, not inferred from CI. Keep rollback straightforward: disable
 Serve, stop the remote-mode process, restart in default local mode and sign in
 again. All changes remain subject to the normal reviewed PR workflow.
+
+## Maintainer acceptance before 04-D
+
+The reviewed merge of this ADR is the explicit design approval, not a
+remote-deployment or release approval. Confirm all of the following:
+
+- The single-operator, trusted-host and trusted-browser assumptions match
+  the intended deployment; no separate viewer accounts or untrusted local
+  workloads are required in v0.4.
+- The required private network policy and permitted media routes match the
+  intended sender/viewer devices. Verify actual enforcement and route in
+  04-E; unknown or public paths are not accepted.
+- The operator accepts the proxy's visibility into HTTP/WS traffic, the
+  provider/certificate metadata exposure, the residual endpoint/recording
+  risks and the shared rate-limit/capacity availability trade-off.
+- The 04-D application contract and the separate 04-E real-device evidence
+  gates are sufficient for this scope. No deployment until the actual
+  environment meets the assumptions; no release with an unresolved gate.
+
+If any assumption is unacceptable, revise the ADR and obtain maintainer
+approval before implementing 04-D. CI and automated review establish neither
+acceptance of residual risk nor verification of a real deployment.
 
 ## Alternatives and consequences
 
