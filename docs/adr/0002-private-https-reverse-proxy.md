@@ -1,6 +1,6 @@
 # ADR 0002: Private HTTPS reverse proxy and remote access threat model
 
-**Status:** Accepted on reviewed merge; implementation pending (04-D)
+**Status:** Accepted; 04-D application contract implemented, provider/device acceptance pending (04-E)
 **Date:** 2026-12-24
 
 ## Context
@@ -11,7 +11,7 @@ v0.4 needs a secure browser context on two authorized devices without
 exposing an application port or transferring media through the server.
 Browser camera permissions and trusted signaling are separate from WebRTC
 media connectivity. This decision specifies the contract for implementation;
-it does not claim that remote access currently works.
+it does not claim that a real remote deployment currently works.
 
 ## Decision
 
@@ -191,13 +191,12 @@ Signaling carries offers, answers and ICE candidates, not video. Browser
 WebRTC media is protected by DTLS-SRTP; the application and signaling
 service are trusted to coordinate the intended peers. The media path may
 use a viable peer-to-peer route, but the first pilot must use an authorized
-tailnet path; an operator-approved
-trusted LAN path is a separate, explicitly labelled test case. Neither a
+tailnet path; an operator-approved trusted LAN path is a separate, explicitly labelled test case. Neither a
 public-internet candidate pair nor an unapproved network/relay path is an
 accepted deployment. A tailnet path may itself ride over a provider-managed
 encrypted [DERP relay](https://tailscale.com/docs/reference/derp-servers);
-this does not authorize an application-level media relay. Do not assume the browser selects the tailnet interface
-just because signaling used Serve. In 04-E verify the selected candidate pair
+this does not authorize an application-level media relay. Do not assume the
+browser selects the tailnet interface just because signaling used Serve. In 04-E verify the selected candidate pair
 and its network class using browser connection statistics and local network
 evidence, without publishing addresses or SDP. If the route cannot be
 determined or cannot be verified as authorized, treat that combination as

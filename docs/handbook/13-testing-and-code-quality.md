@@ -110,6 +110,35 @@ describe("Fastify Server", () => {
 });
 ```
 
+### HTTPS proxy integration tests
+
+The 04-D tests exercise configuration and metadata validation, including
+duplicate raw headers on a real TCP listener, and an isolated HTTPS/WSS
+reverse-proxy fixture. Install OpenSSL for the backend test suite: the
+fixture generates an ephemeral CA and server certificate in a temporary
+directory, trusts the CA only in test clients, and binds both servers to
+IPv4 loopback on ephemeral ports. No global trust-store change, certificate
+bypass, real provider account, network exposure or camera permission is
+needed. The WebSocket client and its typings are test-only dependencies;
+the client uses the same ws version already present in the server lockfile.
+
+The fixture verifies TLS, authenticated WSS, denial of anonymous/foreign
+origins, capacity, revocation and expiry, header policies and log privacy.
+Verify the security headers on both successful and rejected HTTPS/WSS
+responses, including an invalid Origin, wrong authority and unknown routes.
+Register Helmet's hooks before admission rejects a request, while still
+running admission before authentication. An early onRequest rejection
+otherwise skips later security-header hooks.
+It also verifies that rejected/closed upgrade sockets are released; an
+early request hook can otherwise reject before the WebSocket plugin marks
+the request as upgraded. A direct raw TCP upgrade regression deliberately
+keeps the client's writable half open, expects the rejection and backend FIN,
+then checks that no backend connection remains before performing test cleanup.
+This distinguishes server-side teardown from a proxy or client closing the
+socket first. The original loopback Chromium media regressions
+remain unchanged. Real provider behavior, a remote browser's actual
+media path and physical device compatibility are still 04-E gates.
+
 ### Browser End-to-End Tests
 
 Location: `tests/e2e/`

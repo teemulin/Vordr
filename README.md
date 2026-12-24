@@ -2,7 +2,7 @@
 
 > A modern, secure and open-source remote camera server.
 
-Vörðr is a privacy-first, self-hosted remote camera server that allows users to turn a supported computer into a secure remotely accessible camera without relying on proprietary cloud services.
+Vörðr is a privacy-first, self-hosted camera application for one operator. Its planned 1.0 use case is to turn a supported phone or computer browser into a camera and view its live video from another authorized device, without hosted video storage or an application-level media relay. Remote and mobile support must be verified before release.
 
 The project emphasizes modern software engineering practices, security by default, and maintainable architecture. It also serves as a professional portfolio project demonstrating high-quality software craftsmanship.
 
@@ -17,7 +17,7 @@ The project emphasizes modern software engineering practices, security by defaul
 
 ## 🚧 Project Status
 
-**Current milestone:** v0.4.0 – Safe private remote access (planning)
+**Current milestone:** v0.4.0 – Safe private remote access (implementation)
 
 The next planned release is v0.4.0. The latest published release is v0.3.0.
 The project is currently under active development. See the [release roadmap](docs/handbook/10-release-roadmap.md)
@@ -58,9 +58,33 @@ pnpm start
 ```
 
 Use a password of 12–128 characters. Open `http://127.0.0.1:3000` and sign in to
-use the camera. The server binds to loopback only; tunnel and HTTPS support are
-not part of this milestone. Sessions expire after eight hours and are invalidated
-on sign-out or server restart.
+use the camera. The server binds to loopback only in both access modes.
+Sessions expire after eight hours and are invalidated on sign-out or server
+restart. No remote service or additional setup is needed in default local mode.
+
+### Private HTTPS proxy mode (pre-pilot)
+
+The application now has an explicit, fail-closed HTTPS proxy mode described
+in [ADR 0002](docs/adr/0002-private-https-reverse-proxy.md).
+The two configuration values are:
+
+| Environment variable | Purpose |
+| --- | --- |
+| `VORDR_ACCESS_MODE` | `local` (default) or `https-proxy` |
+| `VORDR_PUBLIC_ORIGIN` | Required in proxy mode; the exact canonical HTTPS DNS origin, with a non-default port if applicable. Unset in local mode. |
+
+The proxy must terminate trusted HTTPS, preserve the configured Host, discard
+and replace untrusted forwarding metadata, forward HTTP/WebSocket to
+`127.0.0.1:3000`, and restrict ingress to approved devices. The app does not
+provision a proxy, network policy or TLS certificate. Both browsers must
+sign in; no public port or identity-header authentication is supported.
+**Do not enable a real deployment until the separate 04-E pilot verifies
+the intended provider, private media path and devices.** To return to local
+mode, disable the proxy, unset both variables, and restart and sign in.
+
+The latest automated tests use an isolated loopback TLS proxy with generated
+test certificates. They are not evidence of physical camera or mobile
+browser compatibility.
 
 Chromium is the supported and tested browser. The browser must allow WebSocket
 connections under CSP `connect-src 'self'`; browsers that do not match
@@ -75,7 +99,10 @@ WebSockets against `'self'` cannot use camera signaling.
 | `POST /api/auth/login` | Accepts JSON `{ "password": "…" }`; returns `204` and a secure session cookie, `401` for invalid credentials, or `429` when rate limited |
 | `POST /api/auth/logout` | Returns `204`, revokes the current session and closes its signaling connections |
 
-POST requests and WebSocket upgrades require a matching loopback origin.
+Authentication POSTs and WebSocket upgrades require the matching loopback
+origin in local mode or the explicitly configured HTTPS origin and validated
+proxy metadata in remote mode. All proxy-mode requests validate the trusted
+loopback hop and external authority.
 
 ## WebSocket protocol
 

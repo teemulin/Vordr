@@ -1,7 +1,8 @@
+import { parseAccessConfig } from "./config/access.js";
 import { appConfig } from "./config/app.js";
 import { buildServer } from "./server/app.js";
 
-const app = buildServer();
+const app = buildServer(undefined, parseAccessConfig(process.env));
 
 const start = async (): Promise<void> => {
   try {
