@@ -98,15 +98,17 @@ Inspect `tailscale funnel status` on variants supporting it; do not use
 Funnel. If status or access is unexpected, terminate Serve immediately.
 Confirm the application listens only on 127.0.0.1:3000.
 
-Open the full HTTPS origin in both participating browsers. Verify browser
-certificate acceptance with no warnings, then sign in separately to Vörðr
-on each. Only the phone should select **Start Camera**. The desktop should
-show the remote preview. A successful page load alone is not a media test.
+Before providing credentials, check that both approved browsers reach valid
+HTTPS with no certificate warnings, and that non-approved tailnet and
+outside-tailnet devices cannot reach the endpoint. Test only with authorized
+equipment and never open a port to perform the denial check. Stop if any
+check fails or cannot be verified.
 
-## 4. Verify and record evidence
+### Verify Serve before sign-in
 
-Before starting capture, verify that the installed Serve version actually
-replaces client-supplied forwarding metadata, rather than trusting it.
+Before signing in or starting capture, verify that the installed Serve
+version actually replaces client-supplied forwarding metadata, rather than
+trusting it.
 From an approved desktop terminal (not a direct backend request), repeat
 the same read-only anonymous session request through the private origin with
 and without deliberately invalid synthetic forwarding headers. Keep TLS
@@ -139,6 +141,19 @@ Record only the installed version, status/boolean outcomes and pass/fail;
 never retain raw headers, identities, or addresses. If these outcomes differ,
 stop the pilot and inspect the deployed provider contract; do not weaken the
 application's admission checks.
+
+Only after the private-network checks and all three metadata probes pass,
+open the HTTPS origin in a fresh unsigned-in desktop browser. In its local
+Developer Tools, initiate an anonymous WebSocket to the same origin (in the
+console, `new WebSocket("wss://" + location.host + "/ws")`). Confirm in the
+Network panel that the handshake is rejected, not a successful HTTP 101
+upgrade. Stop on unexpected success; do not record raw diagnostics.
+
+Once these checks pass, sign in separately to Vörðr in the two participating
+browsers. Only the phone should select **Start Camera**. The desktop should
+show the remote preview. A successful page load alone is not a media test.
+
+## 4. Verify and record evidence
 
 Use one ordinary desktop Chromium browser in a separate tab for local
 diagnostics (Developer Tools Network and `chrome://webrtc-internals`).
