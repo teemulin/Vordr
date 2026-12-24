@@ -129,3 +129,169 @@ test("streams to a signed-in viewer and tears down active media when the sender 
     await viewer.close();
   }
 });
+
+test("starts the camera only on request, reports denied permission and allows an explicit retry", async ({
+  page, baseURL, administratorPassword,
+}) => {
+  if (!baseURL) {
+    throw new Error("Missing test server URL");
+  }
+
+  // The fake camera automatically grants permission. Inject one browser API
+  // rejection, then use Chromium's real fake-media capture on the next click.
+  await page.addInitScript(() => {
+    if (!navigator.mediaDevices) {
+      return;
+    }
+    const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    let requests = 0;
+    Object.defineProperty(window, "__vordrCameraRequests", { get: () => requests });
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      requests++;
+      if (requests === 1) {
+        throw new DOMException("Permission denied for test", "NotAllowedError");
+      }
+      return getUserMedia(constraints);
+    };
+  });
+
+  await signIn(page, baseURL, administratorPassword);
+  const localVideo = page.getByRole("region", { name: "Camera preview" }).locator("video");
+  const start = page.getByRole("button", { name: "Start Camera" });
+  const requests = (): Promise<number> => page.evaluate(() => (
+    Reflect.get(window, "__vordrCameraRequests") as number
+  ));
+
+  expect(await requests()).toBe(0);
+  expect(await localVideo.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+
+  await start.click();
+  await expect(page.getByRole("status")).toHaveText("Camera permission was denied.");
+  await expect(start).toBeEnabled();
+  expect(await requests()).toBe(1);
+  expect(await localVideo.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+
+  await start.click();
+  await expect.poll(() => localVideo.evaluate((video: HTMLVideoElement) => (
+    video.videoWidth > 0 && video.srcObject instanceof MediaStream &&
+    video.srcObject.getVideoTracks().some((track) => track.readyState === "live")
+  ))).toBe(true);
+  expect(await requests()).toBe(2);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByLabel("Administrator password")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start Camera" })).toHaveCount(0);
+});
+
+test("clears active media and stops the camera when the viewer leaves", async ({
+  browser, page: sender, baseURL, administratorPassword,
+}) => {
+  if (!baseURL) {
+    throw new Error("Missing test server URL");
+  }
+
+  const viewer = await browser.newPage();
+  try {
+    await signIn(viewer, baseURL, administratorPassword);
+    await signIn(sender, baseURL, administratorPassword);
+    await sender.getByRole("button", { name: "Start Camera" }).click();
+
+    const localVideo = sender.getByRole("region", { name: "Camera preview" }).locator("video");
+    const remoteVideo = viewer.getByRole("region", { name: "Remote preview" }).locator("video");
+    await expect.poll(() => localVideo.evaluate((video: HTMLVideoElement) => video.videoWidth))
+      .toBeGreaterThan(0);
+    await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => (
+      video.videoWidth > 0 && video.currentTime > 0
+    ))).toBe(true);
+
+    // Keep references to the original tracks so a cleared video element
+    // cannot hide a still-running camera.
+    const tracks = await localVideo.evaluateHandle((video: HTMLVideoElement) => (
+      video.srcObject instanceof MediaStream ? video.srcObject.getVideoTracks() : []
+    ));
+    try {
+      expect(await tracks.evaluate((videos) => videos.length)).toBeGreaterThan(0);
+      expect(await tracks.evaluate((videos) => videos.every((track) => track.readyState === "live")))
+        .toBe(true);
+
+      await viewer.close();
+
+      await expect(sender.getByRole("status")).toHaveText("Peer left. Start the camera again to reconnect.");
+      await expect(sender.getByRole("button", { name: "Start Camera" })).toBeEnabled();
+      await expect.poll(() => localVideo.evaluate((video: HTMLVideoElement) => video.srcObject === null))
+        .toBe(true);
+      await expect.poll(() => tracks.evaluate((videos) => videos.every((track) => track.readyState === "ended")))
+        .toBe(true);
+      expect(await sender.getByRole("region", { name: "Remote preview" }).locator("video")
+        .evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+    } finally {
+      await tracks.dispose();
+    }
+  } finally {
+    await viewer.close();
+  }
+});
+
+interface PendingCapture {
+  tracks: MediaStreamTrack[];
+  release: (() => void) | null;
+}
+
+test("stops a delayed camera capture that resolves after its peer has left", async ({
+  browser, page: sender, baseURL, administratorPassword,
+}) => {
+  if (!baseURL) {
+    throw new Error("Missing test server URL");
+  }
+
+  const viewer = await browser.newPage();
+  try {
+    await signIn(viewer, baseURL, administratorPassword);
+    await signIn(sender, baseURL, administratorPassword);
+    // Acquire actual fake-media tracks, but hold the API result until the
+    // peer disconnects. No production code or signaling messages are mocked.
+    await sender.evaluate(() => {
+      const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      const capture: PendingCapture = { tracks: [], release: null };
+      Object.defineProperty(window, "__vordrPendingCapture", { value: capture });
+      navigator.mediaDevices.getUserMedia = async (constraints) => {
+        const stream = await getUserMedia(constraints);
+        capture.tracks = stream.getTracks();
+        await new Promise<void>((resolve) => {
+          capture.release = resolve;
+        });
+        return stream;
+      };
+    });
+
+    await sender.getByRole("button", { name: "Start Camera" }).click();
+    await expect.poll(() => sender.evaluate(() => {
+      const capture = Reflect.get(window, "__vordrPendingCapture") as PendingCapture;
+      return capture.release !== null && capture.tracks.length > 0 &&
+        capture.tracks.every((track) => track.readyState === "live");
+    })).toBe(true);
+
+    await viewer.close();
+    await expect(sender.getByRole("status")).toHaveText("Peer left. Start the camera again to reconnect.");
+    await expect(sender.getByRole("button", { name: "Start Camera" })).toBeEnabled();
+
+    await sender.evaluate(() => {
+      const capture = Reflect.get(window, "__vordrPendingCapture") as PendingCapture;
+      if (capture.release === null) {
+        throw new Error("Missing pending capture");
+      }
+      capture.release();
+      capture.release = null;
+    });
+
+    const localVideo = sender.getByRole("region", { name: "Camera preview" }).locator("video");
+    await expect.poll(() => sender.evaluate(() => {
+      const capture = Reflect.get(window, "__vordrPendingCapture") as PendingCapture;
+      return capture.tracks.length > 0 && capture.tracks.every((track) => track.readyState === "ended");
+    })).toBe(true);
+    expect(await localVideo.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+    await expect(sender.getByRole("button", { name: "Start Camera" })).toBeEnabled();
+  } finally {
+    await viewer.close();
+  }
+});
