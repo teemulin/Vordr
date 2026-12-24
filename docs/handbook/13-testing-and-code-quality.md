@@ -124,6 +124,11 @@ the client uses the same ws version already present in the server lockfile.
 
 The fixture verifies TLS, authenticated WSS, denial of anonymous/foreign
 origins, capacity, revocation and expiry, header policies and log privacy.
+Verify the security headers on both successful and rejected HTTPS/WSS
+responses, including an invalid Origin, wrong authority and unknown routes.
+Register Helmet's hooks before admission rejects a request, while still
+running admission before authentication. An early onRequest rejection
+otherwise skips later security-header hooks.
 It also verifies that rejected/closed upgrade sockets are released; an
 early request hook can otherwise reject before the WebSocket plugin marks
 the request as upgraded. The original loopback Chromium media regressions

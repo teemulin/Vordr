@@ -22,21 +22,6 @@ export function buildServer(
   const app = Fastify({ ...loggerOptions, trustProxy: false });
   const accessPolicy = createAccessPolicy(accessConfig);
   const remoteMode = accessConfig.mode === "https-proxy";
-  app.addHook("onRequest", async (request, reply) => {
-    if (!accessPolicy.admitsRequest(request)) {
-      // An early rejection may precede the WebSocket plugin's request hook.
-      // Flush the rejection and close the detached upgrade socket as well.
-      const socket = request.raw.socket;
-      if (request.headers.upgrade !== undefined && socket instanceof Socket) {
-        reply.raw.once("finish", () => socket.destroySoon());
-      }
-      return reply.header("Connection", "close").header("Cache-Control", "no-store")
-        .code(403).send({ error: "Forbidden" });
-    }
-    if (remoteMode) {
-      reply.header("Permissions-Policy", "camera=(self), microphone=()");
-    }
-  });
   let database: DatabaseSync | undefined;
 
   app.setErrorHandler((error, request, reply) => {
@@ -76,22 +61,43 @@ export function buildServer(
     referrerPolicy: { policy: "no-referrer" },
   });
 
-  const getSessionSignal = configureAuthentication(app, () => {
-    if (!database) {
-      throw new Error("Database not initialized");
-    }
-    return getAdministratorHash(database);
-  }, accessPolicy.hasAllowedOrigin, remoteMode);
+  // Helmet installs its hooks during plugin registration. Add admission
+  // immediately afterwards, before authentication and any application route.
+  app.after((error) => {
+    if (error) throw error;
+    app.addHook("onRequest", async (request, reply) => {
+      if (remoteMode) {
+        reply.header("Permissions-Policy", "camera=(self), microphone=()");
+      }
+      if (!accessPolicy.admitsRequest(request)) {
+        // An early rejection may precede the WebSocket plugin's request hook.
+        // Flush the rejection and close the detached upgrade socket as well.
+        const socket = request.raw.socket;
+        if (request.headers.upgrade !== undefined && socket instanceof Socket) {
+          reply.raw.once("finish", () => socket.destroySoon());
+        }
+        return reply.header("Connection", "close").header("Cache-Control", "no-store")
+          .code(403).send({ error: "Forbidden" });
+      }
+    });
 
-  app.register(websocketPlugin, { getSessionSignal, hasAllowedOrigin: accessPolicy.hasAllowedOrigin });
-  app.register(staticPlugin, {
-    root: resolve(import.meta.dirname, "../../apps/web/dist"),
-    prefix: "/",
-    // Preserve the v10 behavior for existing deployments.
-    dotfiles: "allow",
+    const getSessionSignal = configureAuthentication(app, () => {
+      if (!database) {
+        throw new Error("Database not initialized");
+      }
+      return getAdministratorHash(database);
+    }, accessPolicy.hasAllowedOrigin, remoteMode);
+
+    app.register(websocketPlugin, { getSessionSignal, hasAllowedOrigin: accessPolicy.hasAllowedOrigin });
+    app.register(staticPlugin, {
+      root: resolve(import.meta.dirname, "../../apps/web/dist"),
+      prefix: "/",
+      // Preserve the v10 behavior for existing deployments.
+      dotfiles: "allow",
+    });
+
+    app.get("/health", async () => ({ status: "ok", version: APP_VERSION }));
   });
-
-  app.get("/health", async () => ({ status: "ok", version: APP_VERSION }));
 
   return app;
 }

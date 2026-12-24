@@ -114,6 +114,17 @@ describe("real HTTPS reverse proxy and WSS", () => {
     return cookie.split(";")[0] ?? "";
   }
 
+  function expectRemoteSecurityHeaders(headers: IncomingHttpHeaders): void {
+    const policy = String(headers["content-security-policy"]).split(";");
+    expect(policy).toContain(`connect-src 'self' ${proxy.origin.replace("https:", "wss:")}`);
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(headers["strict-transport-security"]).toBe("max-age=31536000");
+    expect(headers["permissions-policy"]).toBe("camera=(self), microphone=()");
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["x-frame-options"]).toBe("DENY");
+    expect(headers["referrer-policy"]).toBe("no-referrer");
+  }
+
   function upgrade(headers: OutgoingHttpHeaders): Promise<WebSocket | number> {
     return new Promise((resolve, reject) => {
       const client = new WebSocket(proxy.origin.replace("https:", "wss:") + "/ws", {
@@ -126,8 +137,14 @@ describe("real HTTPS reverse proxy and WSS", () => {
       client.once("open", () => resolve(client));
       client.once("unexpected-response", (_request, response) => {
         response.resume();
-        resolve(response.statusCode ?? 0);
-        client.terminate();
+        try {
+          expectRemoteSecurityHeaders(response.headers);
+          resolve(response.statusCode ?? 0);
+        } catch (error) {
+          reject(error);
+        } finally {
+          client.terminate();
+        }
       });
     });
   }
@@ -156,6 +173,22 @@ describe("real HTTPS reverse proxy and WSS", () => {
     expect((await request("GET", "/health", { host: "foreign.example.test" })).status).toBe(403);
     expect((await request("POST", "/api/auth/login", { origin: "https://foreign.example.test" }, { password })).status)
       .toBe(403);
+  });
+
+  it("keeps all security headers on rejected HTTPS responses", async () => {
+    const foreignLogin = await request("POST", "/api/auth/login", {
+      origin: "https://foreign.example.test",
+    }, { password });
+    const mismatchedHost = await request("GET", "/health", { host: "foreign.example.test" });
+    const deniedUnknownRoute = await request("GET", "/does-not-exist", { host: "foreign.example.test" });
+    for (const response of [foreignLogin, mismatchedHost, deniedUnknownRoute]) {
+      expect(response.status).toBe(403);
+      expect(response.headers["cache-control"]).toContain("no-store");
+      expectRemoteSecurityHeaders(response.headers);
+    }
+    const missingRoute = await request("GET", "/does-not-exist");
+    expect(missingRoute.status).toBe(404);
+    expectRemoteSecurityHeaders(missingRoute.headers);
   });
 
   it("rejects duplicated raw headers over an actual backend TCP connection", async () => {
