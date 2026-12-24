@@ -2,7 +2,7 @@
 
 **Version:** 0.1
 **Status:** Active
-**Last Updated:** 2026-07-31
+**Last Updated:** 2026-12-24
 **Owner:** Vörðr Project
 
 ---
@@ -123,6 +123,20 @@ Before opening a pull request:
 - Review the implementation
 
 Every pull request should represent a complete, reviewable unit of work.
+
+---
+
+## Dependency Updates
+
+Dependabot checks the root pnpm workspace (including `apps/web` and the shared
+`pnpm-lock.yaml`) and GitHub Actions weekly. Routine version updates wait at
+least five days after release; security updates are not delayed by this
+cooldown.
+
+Patch and minor version updates are grouped separately for production,
+development, and GitHub Actions dependencies. Major updates remain separate
+for compatibility review. Review dependency and lockfile changes and require
+the normal CI checks before merging any update.
 
 ---
 
