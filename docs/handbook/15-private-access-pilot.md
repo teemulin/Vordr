@@ -105,6 +105,41 @@ show the remote preview. A successful page load alone is not a media test.
 
 ## 4. Verify and record evidence
 
+Before starting capture, verify that the installed Serve version actually
+replaces client-supplied forwarding metadata, rather than trusting it.
+From an approved desktop terminal (not a direct backend request), repeat
+the same read-only anonymous session request through the private origin with
+and without deliberately invalid synthetic forwarding headers. Keep TLS
+validation enabled; use the actual origin, with no trailing slash:
+
+```sh
+origin='https://<machine>.<tailnet>.ts.net'
+curl -q --silent --show-error --max-time 10 --write-out '\nHTTP %{http_code}\n' \
+  "$origin/api/auth/session"
+curl -q --silent --show-error --max-time 10 --write-out '\nHTTP %{http_code}\n' \
+  -H 'X-Forwarded-Host: foreign.example.test' \
+  -H 'X-Forwarded-Proto: http' \
+  -H 'X-Forwarded-For: invalid' \
+  -H 'Tailscale-User-Login: synthetic@example.test' \
+  "$origin/api/auth/session"
+curl -q --silent --show-error --max-time 10 --write-out '\nHTTP %{http_code}\n' \
+  -H 'Origin: https://foreign.example.test' \
+  "$origin/api/auth/session"
+```
+
+The first two requests must return HTTP 200 and
+`{"authenticated":false}`; the backend requires canonical singleton
+forwarded values, so passing the invalid inputs through unchanged would
+fail that admission check. The final request must return HTTP 403 (the
+proxy must not rewrite a foreign request origin to make it admissible).
+No credentials, cookies, or private headers are needed. An unauthenticated
+WebSocket upgrade with the correct origin must be rejected; the anonymous
+session endpoint itself intentionally succeeds with an unauthenticated state.
+Record only the installed version, status/boolean outcomes and pass/fail;
+never retain raw headers, identities, or addresses. If these outcomes differ,
+stop the pilot and inspect the deployed provider contract; do not weaken the
+application's admission checks.
+
 Use one ordinary desktop Chromium browser in a separate tab for local
 diagnostics (Developer Tools Network and `chrome://webrtc-internals`).
 Do not export or share diagnostics: they may contain private addresses,
@@ -133,7 +168,8 @@ row. No row starts as passed.
 | --- | --- | --- |
 | Local regression | After rollback, local sign-in and camera still work; loopback only | Not run |
 | Private network | Both approved browsers reach valid HTTPS; a non-approved tailnet device and a device outside the tailnet cannot reach it; no exposed port 3000 | Not run |
-| Application access | Fresh unsigned-in browser has no camera access; anonymous session/WS is rejected; authenticated peers reach WSS | Not run |
+| Serve metadata | Installed version recorded; legitimate and synthetic invalid forwarding inputs return 200/unauthenticated through private HTTPS; foreign Origin returns 403 | Not run |
+| Application access | Fresh unsigned-in browser has no camera access; anonymous session returns 200 with authenticated:false, anonymous WS upgrade is rejected, authenticated peers reach WSS | Not run |
 | Explicit capture | No camera activation on page load or sign-in; denying permission leaves camera off; then explicitly allow and start | Not run |
 | Fresh private media | A moving object visibly updates for at least 5 minutes, frames increase, selected path authorized throughout | Not run |
 | Lock/background | Lock and background phone separately; when video ceases, the viewer visibly indicates loss and never labels stale video live | Not run |
