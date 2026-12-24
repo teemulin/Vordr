@@ -68,6 +68,20 @@ The frontend provides:
 - WebRTC client
 - Communication with the backend API
 
+The authenticated camera entry point is `apps/web/src/camera.ts`. It
+coordinates four browser-only modules:
+
+- `camera-view.ts`: camera controls, status and video preview rendering.
+- `local-camera.ts`: owns the captured stream and stops its media tracks.
+- `camera-peer.ts`: owns the WebRTC connection, negotiation and ICE state.
+- `camera-signaling.ts`: owns the WebSocket and validates incoming messages.
+
+The coordinator closes the peer and stops the local camera before clearing
+the previews on sign-out, signaling close or peer departure. A capture
+result is accepted only for the still-current, open peer connection; stale
+results stop their tracks without altering a replacement camera. The protocol
+and server-side authentication and signaling boundaries are unchanged.
+
 ---
 
 ### Backend

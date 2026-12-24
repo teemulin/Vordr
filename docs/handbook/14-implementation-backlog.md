@@ -17,7 +17,7 @@ See [roadmap](10-release-roadmap.md), [status](00-project-status.md),
 
 ## v0.4.0 — Safe private remote access
 
-- [ ] **04-A — Baseline and characterization tests.** Pin the current working
+- [x] **04-A — Baseline and characterization tests.** Pin the current working
   behavior before refactoring. Cover explicit camera start, permission denial,
   successful local/remote playback, peer-capacity rejection, peer leave,
   sign-out and revoked-session teardown. Test pending camera permission when a
@@ -25,6 +25,10 @@ See [roadmap](10-release-roadmap.md), [status](00-project-status.md),
   Keep isolated test storage, fake media in CI and current loopback defaults.
   **Acceptance:** existing tests still pass, new relevant characterization
   tests reproduce the behavior, and no broad feature or dependency change.
+  Evidence: [PR #21](https://github.com/teemulin/Vordr/pull/21),
+  [main CI](https://github.com/teemulin/Vordr/actions/runs/51626323810)
+  (10 backend tests and 5 Chromium tests passed), and
+  [CodeQL](https://github.com/teemulin/Vordr/actions/runs/51626323950).
 - [ ] **04-B — Refactor browser camera module.** After 04-A, separate UI and
   status rendering, local media ownership/start/stop, and peer connection plus
   signaling lifecycle in small focused modules under `apps/web/src/`.

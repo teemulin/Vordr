@@ -295,3 +295,87 @@ test("stops a delayed camera capture that resolves after its peer has left", asy
     await viewer.close();
   }
 });
+
+test("does not replace a new active camera with a late result from a departed peer", async ({
+  browser, page: sender, baseURL, administratorPassword,
+}) => {
+  if (!baseURL) {
+    throw new Error("Missing test server URL");
+  }
+
+  const viewer = await browser.newPage();
+  const replacementViewer = await browser.newPage();
+  try {
+    await signIn(viewer, baseURL, administratorPassword);
+    await signIn(sender, baseURL, administratorPassword);
+    await sender.evaluate(() => {
+      const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      const capture: PendingCapture = { tracks: [], release: null };
+      Object.defineProperty(window, "__vordrPendingCapture", { value: capture });
+      let isFirstCapture = true;
+      navigator.mediaDevices.getUserMedia = async (constraints) => {
+        const shouldDelay = isFirstCapture;
+        isFirstCapture = false;
+        const stream = await getUserMedia(constraints);
+        if (shouldDelay) {
+          capture.tracks = stream.getTracks();
+          await new Promise<void>((resolve) => {
+            capture.release = resolve;
+          });
+        }
+        return stream;
+      };
+    });
+
+    const start = sender.getByRole("button", { name: "Start Camera" });
+    await start.click();
+    await expect.poll(() => sender.evaluate(() => {
+      const capture = Reflect.get(window, "__vordrPendingCapture") as PendingCapture;
+      return capture.release !== null && capture.tracks.length > 0 &&
+        capture.tracks.every((track) => track.readyState === "live");
+    })).toBe(true);
+
+    await viewer.close();
+    await expect(sender.getByRole("status")).toHaveText("Peer left. Start the camera again to reconnect.");
+    await expect(start).toBeEnabled();
+
+    await signIn(replacementViewer, baseURL, administratorPassword);
+    await start.click();
+    const localVideo = sender.getByRole("region", { name: "Camera preview" }).locator("video");
+    const remoteVideo = replacementViewer.getByRole("region", { name: "Remote preview" }).locator("video");
+    await expect.poll(() => localVideo.evaluate((video: HTMLVideoElement) => video.videoWidth))
+      .toBeGreaterThan(0);
+    await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime))
+      .toBeGreaterThan(0);
+
+    const activeStream = await localVideo.evaluateHandle((video: HTMLVideoElement) => video.srcObject);
+    try {
+      await sender.evaluate(() => {
+        const capture = Reflect.get(window, "__vordrPendingCapture") as PendingCapture;
+        if (capture.release === null) {
+          throw new Error("Missing pending capture");
+        }
+        capture.release();
+        capture.release = null;
+      });
+
+      await expect.poll(() => sender.evaluate(() => {
+        const capture = Reflect.get(window, "__vordrPendingCapture") as PendingCapture;
+        return capture.tracks.length > 0 && capture.tracks.every((track) => track.readyState === "ended");
+      })).toBe(true);
+      expect(await localVideo.evaluate((video: HTMLVideoElement, stream) => (
+        video.srcObject === stream && stream instanceof MediaStream &&
+        stream.getVideoTracks().some((track) => track.readyState === "live")
+      ), activeStream)).toBe(true);
+
+      const playbackTime = await remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime);
+      await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime))
+        .toBeGreaterThan(playbackTime);
+    } finally {
+      await activeStream.dispose();
+    }
+  } finally {
+    await viewer.close();
+    await replacementViewer.close();
+  }
+});
