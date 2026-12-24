@@ -4,7 +4,7 @@
 
 **Version:** 0.1  
 **Status:** Active  
-**Applies to:** Vörðr v0.1 Foundation
+**Applies to:** Vörðr v0.3.0 and the 1.0 roadmap
 
 ---
 
@@ -47,21 +47,22 @@ Professional engineering practices are considered a feature of the software itse
 ## Handbook Structure
 
 | Chapter | Description |
-|----------|-------------|
-| 00 | Current project status |
-| 01 | Executive summary |
-| 02 | Project goals |
-| 03 | Engineering principles |
-| 04 | Technology stack |
-| 05 | System architecture |
-| 06 | Repository structure |
-| 07 | Development workflow |
-| 08 | Task-driven development |
-| 09 | AI-assisted development |
-| 10 | Security architecture |
-| 11 | Release roadmap |
-| 12 | Definition of Done |
-| 13 | Future roadmap |
+| --- | --- |
+| [00](00-project-status.md) | Current project status |
+| [01](01-executive-summary.md) | Executive summary |
+| [02](02-project-goals.md) | Project goals |
+| [03](03-engineering-principles.md) | Engineering principles |
+| [04](04-technology-stack.md) | Technology stack |
+| [05](05-high-level-architecture.md) | System architecture |
+| [06](06-security-architecture.md) | Security architecture |
+| [07](07-repository-structure.md) | Repository structure |
+| [08](08-development-workflow.md) | Development workflow |
+| [09](09-ai-assisted-development.md) | AI-assisted development |
+| [10](10-release-roadmap.md) | Release roadmap |
+| [11](11-beyond-version-1.0.md) | Beyond version 1.0 |
+| [12](12-project-philosophy.md) | Project philosophy |
+| [13](13-testing-and-code-quality.md) | Testing and code quality |
+| [14](14-implementation-backlog.md) | Ordered implementation backlog and acceptance criteria |
 
 ---
 
@@ -73,8 +74,8 @@ New contributors should read the handbook in the following order:
 2. Executive Summary
 3. Engineering Principles
 4. Development Workflow
-5. Task-Driven Development
-6. AI-Assisted Development
+5. AI-Assisted Development
+6. Release Roadmap and Implementation Backlog
 
 The remaining chapters can then be used as technical references during implementation.
 
