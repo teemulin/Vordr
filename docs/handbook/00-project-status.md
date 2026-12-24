@@ -9,7 +9,7 @@
 Latest published release: **[v0.3.0](https://github.com/teemulin/Vordr/releases/tag/v0.3.0)**
 (Node.js 26 and dependency updates). Next planned release: **v0.4.0 Safe private
 remote access**. Current main contains post-release dependency and CI maintenance
-changes; it is not a new tagged release.
+changes and the camera lifecycle refactor; it is not a new tagged release.
 
 ## Verified baseline
 
@@ -20,20 +20,20 @@ changes; it is not a new tagged release.
   headers. Audit events are application logs, not a persistent audit database.
 - Application is loopback-only; remote deployment and HTTPS proxy mode are not
   implemented. No supported remote/browser connection matrix yet.
-- [Main CI](https://github.com/teemulin/Vordr/actions/runs/51614474257) at the
-  reviewed baseline passed strict type checking, lint, production build, 10
-  backend tests and 2 Chromium end-to-end tests. One E2E test covers anonymous
-  access rejection; the other verifies actual fake-camera playback and teardown
-  on session revocation.
-- [CodeQL analysis](https://github.com/teemulin/Vordr/actions/runs/51614472885)
+- [Main CI](https://github.com/teemulin/Vordr/actions/runs/51637405573) after
+  04-B passed strict type checking, lint, production build, 10 backend tests
+  and 6 Chromium end-to-end tests. These cover anonymous access rejection,
+  real fake-camera playback, permission denial and retry, session revocation,
+  peer departure and delayed capture cleanup including a replacement peer.
+- [CodeQL analysis](https://github.com/teemulin/Vordr/actions/runs/51637405255)
   completed on the same baseline. These automated checks do not prove physical
   camera or remote connectivity.
 
 ## Next steps
 
-1. Preserve and extend regression evidence, then refactor the browser camera
-   module without changing behavior.
-2. Decide and implement a secure HTTPS reverse-proxy mode, with private
+1. Completed 04-A/B: regression coverage and browser camera module refactor.
+2. Review [ADR 0002](../adr/0002-private-https-reverse-proxy.md) (04-C), then
+   implement the secure HTTPS reverse-proxy mode in 04-D, with private
    Tailscale Serve as the first deployment candidate.
 3. Test on a real camera device and separate viewer device; record safe failure
    and recovery behavior before releasing v0.4.0.

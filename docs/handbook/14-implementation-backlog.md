@@ -29,7 +29,7 @@ See [roadmap](10-release-roadmap.md), [status](00-project-status.md),
   [main CI](https://github.com/teemulin/Vordr/actions/runs/51626323810)
   (10 backend tests and 5 Chromium tests passed), and
   [CodeQL](https://github.com/teemulin/Vordr/actions/runs/51626323950).
-- [ ] **04-B — Refactor browser camera module.** After 04-A, separate UI and
+- [x] **04-B — Refactor browser camera module.** After 04-A, separate UI and
   status rendering, local media ownership/start/stop, and peer connection plus
   signaling lifecycle in small focused modules under `apps/web/src/`.
   Keep `main.ts`, protocol types, login and API behavior compatible; avoid a
@@ -39,6 +39,10 @@ See [roadmap](10-release-roadmap.md), [status](00-project-status.md),
   this PR. **Acceptance:** tests demonstrate no behavior regressions,
   cleanup occurs on relevant lifecycle events including asynchronous races,
   typecheck/lint/build/backend/E2E pass, and diff review confirms scope.
+  Evidence: [PR #22](https://github.com/teemulin/Vordr/pull/22),
+  [main CI](https://github.com/teemulin/Vordr/actions/runs/51637405573)
+  (10 backend tests and 6 Chromium tests passed), and
+  [CodeQL](https://github.com/teemulin/Vordr/actions/runs/51637405255).
 - [ ] **04-C — Remote access ADR and threat model.** After 04-B, define
   explicitly authorized HTTPS deployment, canonical origin and proxy trust,
   local defaults, validated forwarded request metadata, cookie/CSP policy,
@@ -49,6 +53,7 @@ See [roadmap](10-release-roadmap.md), [status](00-project-status.md),
   viewer accounts or a central video relay as implied MVP requirements.
   **Acceptance:** reviewed ADR with allowed/denied access, trust assumptions,
   privacy and network constraints, and testable success/failure scenarios.
+  Decision specification: [ADR 0002](../adr/0002-private-https-reverse-proxy.md).
 - [ ] **04-D — Implement and test HTTPS proxy support.** After 04-C, make
   remote mode explicit and fail closed; local mode remains working without
   deployment services. Keep server binding restricted to loopback in supported
