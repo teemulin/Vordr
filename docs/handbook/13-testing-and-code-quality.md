@@ -2,7 +2,7 @@
 
 **Version:** 0.1
 **Status:** Active
-**Last Updated:** 2026-08-12
+**Last Updated:** 2026-12-24
 **Owner:** Vörðr Project
 
 ---
@@ -121,6 +121,16 @@ End-to-end tests verify:
 - Page rendering
 - UI interactions
 - Browser functionality
+
+Camera lifecycle characterization (04-A) verifies explicit camera start,
+permission denial and retry, actual fake-camera playback, a viewer leaving,
+session revocation and cleanup of a delayed capture result. The denial and
+delayed-result tests control only the browser media API boundary; they do not
+replace application signaling, session code or the real Chromium fake-media
+stream. Retain the original media track references when asserting teardown:
+clearing a video element alone does not prove a camera stopped. These tests
+run on loopback in desktop Chromium. Physical camera, mobile browser and
+remote HTTPS deployment acceptance remain separate work.
 
 Example test:
 
