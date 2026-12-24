@@ -17,10 +17,11 @@ The project emphasizes modern software engineering practices, security by defaul
 
 ## 🚧 Project Status
 
-**Current milestone:** Sprint 3 – Remote Access planning
+**Current milestone:** v0.4.0 – Safe private remote access (planning)
 
 The next planned release is v0.4.0. The latest published release is v0.3.0.
-The project is currently under active development.
+The project is currently under active development. See the [release roadmap](docs/handbook/10-release-roadmap.md)
+and [implementation backlog](docs/handbook/14-implementation-backlog.md) for the path to 1.0.
 
 ## 🛠 Technology Stack
 
@@ -100,10 +101,12 @@ Project documentation is located in the `docs/` directory.
 
 Key documents include:
 
-- Project Charter
-- Roadmap
-- Architecture
-- ADRs (Architecture Decision Records)
+- [Engineering Handbook](docs/handbook/README.md)
+- [Current project status](docs/handbook/00-project-status.md)
+- [Release roadmap](docs/handbook/10-release-roadmap.md)
+- [Implementation backlog](docs/handbook/14-implementation-backlog.md)
+- [Architecture](docs/handbook/05-high-level-architecture.md)
+- [ADRs (Architecture Decision Records)](docs/adr/)
 
 ## 🤝 Contributing
 

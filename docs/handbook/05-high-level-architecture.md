@@ -2,7 +2,7 @@
 
 **Version:** 0.1
 **Status:** Active
-**Last Updated:** 2026-07-31
+**Last Updated:** 2026-12-24
 **Owner:** Vörðr Project
 
 ---
@@ -16,6 +16,10 @@ It describes the major components of the application and how they interact witho
 ---
 
 ## Architecture Overview
+
+The HTTPS/reverse-proxy path shown here is the planned v0.4+ architecture.
+The current v0.3 baseline serves loopback HTTP and same-origin WebSockets only.
+See the [project status](00-project-status.md) for verified functionality.
 
                 Browser
                     │
@@ -84,14 +88,12 @@ The backend never accesses the camera directly.
 
 ### Database
 
-SQLite stores:
+SQLite currently stores the administrator account and password hash. Active
+sessions are process-local; audit events are written to the application log,
+not an SQLite audit table. Application settings may be added when justified.
 
-- Administrator account
-- Password hash
-- Application settings
-- Audit logs
-
-Version 1.0 intentionally avoids unnecessary database complexity.
+Version 1.0 intentionally avoids unnecessary database complexity. See
+[ADR 0001](../adr/0001-local-administrator-and-session-revocation.md).
 
 ---
 
