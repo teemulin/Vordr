@@ -22,12 +22,13 @@ it is not a new tagged release.
 - Application is loopback-only. Explicit HTTPS proxy mode is implemented
   according to the reviewed ADR; the actual private provider deployment and
   remote/browser connection matrix remain unverified until 04-E.
-- [Main CI](https://github.com/teemulin/Vordr/actions/runs/51642654447) after
-  04-C passed strict type checking, lint, production build, 10 backend tests
-  and 6 Chromium end-to-end tests. These cover anonymous access rejection,
+- [Main CI](https://github.com/teemulin/Vordr/actions/runs/51648773476) after
+  04-D passed strict type checking, lint, production build, 70 backend tests
+  and 6 Chromium end-to-end tests. The backend tests also cover the explicit HTTPS proxy boundary, real TLS/WSS,
+  rejected metadata and session teardown. The browser tests cover anonymous access rejection,
   real fake-camera playback, permission denial and retry, session revocation,
   peer departure and delayed capture cleanup including a replacement peer.
-- [CodeQL analysis](https://github.com/teemulin/Vordr/actions/runs/51642654414)
+- [CodeQL analysis](https://github.com/teemulin/Vordr/actions/runs/51648772779)
   completed on the same baseline. These automated checks do not prove physical
   camera or remote connectivity.
 
@@ -37,7 +38,8 @@ it is not a new tagged release.
 2. The reviewed [ADR 0002](../adr/0002-private-https-reverse-proxy.md)
    defines the implemented 04-D application contract. Tailscale Serve is the
    first private deployment candidate.
-3. Test on a real camera device and separate viewer device; record safe failure
+3. Follow the [candidate 04-E pilot procedure](15-private-access-pilot.md)
+   on a real camera device and separate viewer device; record safe failure
    and recovery behavior before releasing v0.4.0.
 
 The [release roadmap](10-release-roadmap.md) defines milestones and the

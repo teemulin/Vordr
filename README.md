@@ -78,8 +78,9 @@ and replace untrusted forwarding metadata, forward HTTP/WebSocket to
 `127.0.0.1:3000`, and restrict ingress to approved devices. The app does not
 provision a proxy, network policy or TLS certificate. Both browsers must
 sign in; no public port or identity-header authentication is supported.
-**Do not enable a real deployment until the separate 04-E pilot verifies
-the intended provider, private media path and devices.** To return to local
+Use the [controlled 04-E pilot procedure](docs/handbook/15-private-access-pilot.md)
+only for real-device verification. **Do not enable production deployment until
+that pilot verifies the provider, private media path and devices.** To return to local
 mode, disable the proxy, unset both variables, and restart and sign in.
 
 The latest automated tests use an isolated loopback TLS proxy with generated

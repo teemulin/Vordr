@@ -57,7 +57,7 @@ See [roadmap](10-release-roadmap.md), [status](00-project-status.md),
   Evidence: [PR #23](https://github.com/teemulin/Vordr/pull/23), explicit
   maintainer design acceptance, approving review, [main CI](https://github.com/teemulin/Vordr/actions/runs/51642654447)
   (10 backend tests, 6 Chromium tests), and [CodeQL](https://github.com/teemulin/Vordr/actions/runs/51642654414).
-- [ ] **04-D — Implement and test HTTPS proxy support.** After 04-C, make
+- [x] **04-D — Implement and test HTTPS proxy support.** After 04-C, make
   remote mode explicit and fail closed; local mode remains working without
   deployment services. Keep server binding restricted to loopback in supported
   reverse-proxy deployment. Validate configured origin and proxy boundary for
@@ -66,6 +66,10 @@ See [roadmap](10-release-roadmap.md), [status](00-project-status.md),
   origins/unauthenticated requests, spoofed forwarding metadata and revocation.
   **Acceptance:** local regressions and proxy-mode integration tests pass;
   no public listener, auth bypass, sensitive logs or blanket origin allowances.
+  Evidence: [PR #24](https://github.com/teemulin/Vordr/pull/24),
+  [main CI](https://github.com/teemulin/Vordr/actions/runs/51648773476)
+  (70 backend tests and 6 Chromium tests passed), and
+  [CodeQL](https://github.com/teemulin/Vordr/actions/runs/51648772779).
 - [ ] **04-E — Private Tailscale Serve pilot.** After 04-D, document a private
   HTTPS deployment with authorized devices, not public sharing. Record the
   exact tested OS/browser/network configurations and verified installation steps.
@@ -83,6 +87,8 @@ See [roadmap](10-release-roadmap.md), [status](00-project-status.md),
   **Acceptance:** a recorded pass/fail matrix of actual device tests, proof of
   secure HTTPS/WSS and streaming separately, no credentials or private footage
   in reports, reviewed deployment guide and green CI.
+  Candidate procedure: [private Tailscale Serve pilot](15-private-access-pilot.md).
+  Actual device evidence is still pending.
 - [ ] **04-F — Release v0.4.0.** All 04 tasks complete; review scope, support
   limitations, security checks, clean install instructions, current version
   and changelog/release notes. **Acceptance:** reviewed CI and actual
