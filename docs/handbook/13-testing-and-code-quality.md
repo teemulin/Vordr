@@ -131,7 +131,11 @@ running admission before authentication. An early onRequest rejection
 otherwise skips later security-header hooks.
 It also verifies that rejected/closed upgrade sockets are released; an
 early request hook can otherwise reject before the WebSocket plugin marks
-the request as upgraded. The original loopback Chromium media regressions
+the request as upgraded. A direct raw TCP upgrade regression deliberately
+keeps the client's writable half open, expects the rejection and backend FIN,
+then checks that no backend connection remains before performing test cleanup.
+This distinguishes server-side teardown from a proxy or client closing the
+socket first. The original loopback Chromium media regressions
 remain unchanged. Real provider behavior, a remote browser's actual
 media path and physical device compatibility are still 04-E gates.
 

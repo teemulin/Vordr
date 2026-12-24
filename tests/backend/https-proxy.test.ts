@@ -1,11 +1,11 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { request as httpsRequest } from "node:https";
 import type { IncomingHttpHeaders, OutgoingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createConnection } from "node:net";
+import { createConnection, type Socket } from "node:net";
 import { Writable } from "node:stream";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
@@ -223,6 +223,60 @@ describe("real HTTPS reverse proxy and WSS", () => {
       });
       // A duplicate Host may be rejected by the HTTP parser itself.
       expect([400, 403]).toContain(status);
+    }
+  });
+
+  it("closes a rejected raw upgrade from the backend without client-side teardown", async () => {
+    const address = app.server.address();
+    if (address === null || typeof address === "string") throw new Error("Missing backend address");
+    const authority = new URL(proxy.origin).host;
+    let backendSocket: Socket | undefined;
+    const captureBackendSocket = (connection: Socket): void => { backendSocket = connection; };
+    app.server.once("connection", captureBackendSocket);
+    // Keep the writable half open so the client cannot initiate the
+    // disconnect, even after it receives the server's TCP FIN.
+    const socket = createConnection({ host: "127.0.0.1", port: address.port, allowHalfOpen: true });
+    try {
+      const response = await new Promise<string>((resolve, reject) => {
+        let contents = "";
+        socket.setEncoding("utf8");
+        socket.setTimeout(2000, () => reject(new Error("Backend did not close the rejected upgrade")));
+        socket.on("error", reject);
+        socket.once("close", () => reject(new Error("Connection closed without receiving backend FIN")));
+        socket.on("data", (chunk: string) => { contents += chunk; });
+        socket.once("end", () => resolve(contents));
+        socket.once("connect", () => {
+          socket.write([
+            "GET /ws HTTP/1.1",
+            `Host: ${authority}`,
+            `X-Forwarded-Host: ${authority}`,
+            "X-Forwarded-Proto: https",
+            "X-Forwarded-For: 192.0.2.10",
+            "Origin: https://foreign.example.test",
+            "Connection: Upgrade",
+            "Upgrade: websocket",
+            "Sec-WebSocket-Version: 13",
+            `Sec-WebSocket-Key: ${randomBytes(16).toString("base64")}`,
+            "",
+            "",
+          ].join("\r\n"));
+        });
+      });
+      expect(response).toMatch(/^HTTP\/1\.1 403 Forbidden\r\n/);
+      expect(response).toContain('{"error":"Forbidden"}');
+      // Receiving FIN alone is not enough: prove the backend no longer
+      // owns the connection while this client has not ended its write side.
+      await vi.waitFor(async () => {
+        const connections = await new Promise<number>((resolve, reject) =>
+          app.server.getConnections((error, count) => error ? reject(error) : resolve(count)));
+        expect(connections).toBe(0);
+      });
+    } finally {
+      // Cleanup only after the FIN/connection-count assertions (or failure),
+      // so a regression cannot leave the test server waiting indefinitely.
+      socket.destroy();
+      backendSocket?.destroy();
+      app.server.removeListener("connection", captureBackendSocket);
     }
   });
 
