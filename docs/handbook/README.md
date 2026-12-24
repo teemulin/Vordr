@@ -63,6 +63,7 @@ Professional engineering practices are considered a feature of the software itse
 | [12](12-project-philosophy.md) | Project philosophy |
 | [13](13-testing-and-code-quality.md) | Testing and code quality |
 | [14](14-implementation-backlog.md) | Ordered implementation backlog and acceptance criteria |
+| [15](15-private-access-pilot.md) | Candidate private Tailscale Serve pilot and acceptance matrix |
 
 ---
 
