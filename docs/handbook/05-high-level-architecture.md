@@ -19,7 +19,9 @@ It describes the major components of the application and how they interact witho
 
 The HTTPS/reverse-proxy path shown here is the planned v0.4+ architecture.
 The current v0.3 baseline serves loopback HTTP and same-origin WebSockets only.
-See the [project status](00-project-status.md) for verified functionality.
+See the [project status](00-project-status.md) for verified functionality and
+[ADR 0002](../adr/0002-private-https-reverse-proxy.md) for the planned HTTPS
+proxy and separate media path.
 
                 Browser
                     │

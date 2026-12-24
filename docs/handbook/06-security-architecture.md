@@ -2,7 +2,7 @@
 
 **Version:** 0.1
 **Status:** Active
-**Last Updated:** 2026-07-31
+**Last Updated:** 2026-12-24
 **Owner:** Vörðr Project
 
 ---
@@ -92,14 +92,13 @@ provisioning and revocation decision.
 
 ## Remote Access
 
-Remote access is introduced only after authentication is fully implemented.
-
-Supported deployment methods include:
-
-- Tailscale
-- Cloudflare Tunnel
-
-Direct exposure of application ports to the public Internet is discouraged.
+Remote access is not yet implemented. [ADR 0002](../adr/0002-private-https-reverse-proxy.md)
+defines the planned v0.4 trusted same-host HTTPS reverse proxy, canonical
+origin, proxy metadata validation, browser/session policy and threat model.
+Tailscale Serve is the first private deployment candidate; Cloudflare
+Tunnel with restricted access is a subsequent evaluation, not supported
+today. The application listener stays on loopback; public application
+ports, Funnel and unauthenticated camera access are not supported.
 
 ---
 
