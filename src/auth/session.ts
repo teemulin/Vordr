@@ -18,13 +18,6 @@ interface ActiveSession {
   readonly timer: NodeJS.Timeout;
 }
 
-export function isLocalOrigin(request: FastifyRequest): boolean {
-  const host = request.headers.host;
-  return host !== undefined &&
-    /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(host) &&
-    request.headers.origin === `http://${host}`;
-}
-
 function getSessionId(request: FastifyRequest): string | undefined {
   return request.session.get("id");
 }
@@ -32,6 +25,8 @@ function getSessionId(request: FastifyRequest): string | undefined {
 export function configureAuthentication(
   app: FastifyInstance,
   getPasswordHash: () => string | undefined,
+  hasAllowedOrigin: (request: FastifyRequest) => boolean,
+  remoteMode: boolean,
 ): (request: FastifyRequest) => AbortSignal | undefined {
   const sessions = new Map<string, ActiveSession>();
   const auditedRequests = new WeakSet<FastifyRequest>();
@@ -66,10 +61,12 @@ export function configureAuthentication(
   });
 
   app.register(async (auth) => {
-    await auth.register(rateLimit, { global: false });
+    await auth.register(rateLimit, remoteMode
+      ? { global: false, keyGenerator: () => "administrator" }
+      : { global: false });
     auth.addHook("onRequest", async (request, reply) => {
       reply.header("Cache-Control", "no-store");
-      if (request.method === "POST" && !isLocalOrigin(request)) {
+      if (request.method === "POST" && !hasAllowedOrigin(request)) {
         return reply.code(403).send({ error: "Forbidden" });
       }
     });

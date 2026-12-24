@@ -1,6 +1,5 @@
 import websocket from "@fastify/websocket";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
-import { isLocalOrigin } from "../auth/session.js";
 import { APP_VERSION } from "../config/app.js";
 import type { ClientMessage, ServerMessage } from "../protocol/websocket.js";
 
@@ -10,6 +9,7 @@ type ConnectedSocket = {
 };
 
 interface WebSocketOptions {
+  readonly hasAllowedOrigin: (request: FastifyRequest) => boolean;
   readonly getSessionSignal: (request: FastifyRequest) => AbortSignal | undefined;
 }
 
@@ -71,8 +71,13 @@ function createResponse(
   return { type: "pong" };
 }
 
-export const websocketPlugin: FastifyPluginAsync<WebSocketOptions> = async (app, { getSessionSignal }) => {
-  await app.register(websocket);
+export const websocketPlugin: FastifyPluginAsync<WebSocketOptions> = async (app, { getSessionSignal, hasAllowedOrigin }) => {
+  await app.register(websocket, {
+    errorHandler: (_error, socket, request) => {
+      request.log.error({ event: "signaling.error" }, "Unexpected signaling failure");
+      socket.terminate();
+    },
+  });
   const clients = new Set<ConnectedSocket>();
 
   function broadcast(sender: ConnectedSocket, message: ServerMessage): void {
@@ -87,7 +92,7 @@ export const websocketPlugin: FastifyPluginAsync<WebSocketOptions> = async (app,
   app.get("/ws", {
     websocket: true,
     preValidation: async (request, reply) => {
-      if (!isLocalOrigin(request)) {
+      if (!hasAllowedOrigin(request)) {
         return reply.code(403).send({ error: "Forbidden" });
       }
       if (!getSessionSignal(request)) {
@@ -130,8 +135,8 @@ export const websocketPlugin: FastifyPluginAsync<WebSocketOptions> = async (app,
 
       try {
         message = parseMessage(data);
-      } catch (error: unknown) {
-        app.log.warn({ err: error }, "Invalid WebSocket message received");
+      } catch {
+        app.log.warn({ event: "signaling.invalid_payload" }, "Invalid WebSocket message received");
         socket.close(1007, "Invalid JSON");
         return;
       }
