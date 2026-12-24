@@ -129,7 +129,10 @@ delayed-result tests control only the browser media API boundary; they do not
 replace application signaling, session code or the real Chromium fake-media
 stream. Retain the original media track references when asserting teardown:
 clearing a video element alone does not prove a camera stopped. These tests
-run on loopback in desktop Chromium. Physical camera, mobile browser and
+run on loopback in desktop Chromium. The 04-B regression also starts a fresh
+stream with a replacement viewer before an older capture resolves; the old
+tracks must end while the new local stream and remote playback continue.
+Physical camera, mobile browser and
 remote HTTPS deployment acceptance remain separate work.
 
 Example test:
