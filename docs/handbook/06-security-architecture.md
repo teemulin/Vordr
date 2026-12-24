@@ -92,8 +92,9 @@ provisioning and revocation decision.
 
 ## Remote Access
 
-Remote access is not yet implemented. [ADR 0002](../adr/0002-private-https-reverse-proxy.md)
-defines the planned v0.4 trusted same-host HTTPS reverse proxy, canonical
+Explicit HTTPS proxy mode is implemented; actual deployment remains unverified.
+[ADR 0002](../adr/0002-private-https-reverse-proxy.md)
+defines the v0.4 trusted same-host HTTPS reverse proxy, canonical
 origin, proxy metadata validation, browser/session policy and threat model.
 Tailscale Serve is the first private deployment candidate; Cloudflare
 Tunnel with restricted access is a subsequent evaluation, not supported
@@ -156,9 +157,12 @@ Examples include:
 - Frame protection
 
 Helmet applies a same-origin Content Security Policy, frame protection, MIME
-sniffing protection, and a no-referrer policy. HTTPS-only headers and automatic
-HTTPS upgrades are not enabled for the current loopback HTTP deployment.
-Revisit those policies when HTTPS and remote access are introduced.
+sniffing protection, and a no-referrer policy. Default local HTTP retains its
+existing headers. Remote mode adds an exact WSS authority, host-only HSTS
+and camera-only Permissions-Policy; both modes keep strict session cookies.
+Remote ingress is validated before authentication, with a shared login-limit
+bucket and no trust in forwarded identity. An early rejected WebSocket
+upgrade must close the socket after flushing the rejection.
 
 ---
 

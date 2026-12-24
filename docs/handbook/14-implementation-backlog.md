@@ -43,7 +43,7 @@ See [roadmap](10-release-roadmap.md), [status](00-project-status.md),
   [main CI](https://github.com/teemulin/Vordr/actions/runs/51637405573)
   (10 backend tests and 6 Chromium tests passed), and
   [CodeQL](https://github.com/teemulin/Vordr/actions/runs/51637405255).
-- [ ] **04-C — Remote access ADR and threat model.** After 04-B, define
+- [x] **04-C — Remote access ADR and threat model.** After 04-B, define
   explicitly authorized HTTPS deployment, canonical origin and proxy trust,
   local defaults, validated forwarded request metadata, cookie/CSP policy,
   session revocation, and expected WebRTC connection path. Specify the boundary
@@ -54,6 +54,9 @@ See [roadmap](10-release-roadmap.md), [status](00-project-status.md),
   **Acceptance:** reviewed ADR with allowed/denied access, trust assumptions,
   privacy and network constraints, and testable success/failure scenarios.
   Decision specification: [ADR 0002](../adr/0002-private-https-reverse-proxy.md).
+  Evidence: [PR #23](https://github.com/teemulin/Vordr/pull/23), explicit
+  maintainer design acceptance, approving review, [main CI](https://github.com/teemulin/Vordr/actions/runs/51642654447)
+  (10 backend tests, 6 Chromium tests), and [CodeQL](https://github.com/teemulin/Vordr/actions/runs/51642654414).
 - [ ] **04-D — Implement and test HTTPS proxy support.** After 04-C, make
   remote mode explicit and fail closed; local mode remains working without
   deployment services. Keep server binding restricted to loopback in supported
