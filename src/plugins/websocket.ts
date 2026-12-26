@@ -126,6 +126,7 @@ export const websocketPlugin: FastifyPluginAsync<WebSocketOptions> = async (app,
       socket.close(1008, "Session ended");
     };
     session.addEventListener("abort", endSession, { once: true });
+    let hasReceivedHello = false;
 
     socket.on("message", (data: unknown) => {
       if (session.aborted) {
@@ -149,6 +150,12 @@ export const websocketPlugin: FastifyPluginAsync<WebSocketOptions> = async (app,
       if (message.type === "hello" || message.type === "ping") {
         const response = createResponse(message, clients.size);
         socket.send(JSON.stringify(response));
+        // A waiting camera needs to learn that its viewer has joined. Only
+        // announce the first hello; later requests may trigger negotiation.
+        if (message.type === "hello" && !hasReceivedHello) {
+          hasReceivedHello = true;
+          broadcast(socket, response);
+        }
         return;
       }
 

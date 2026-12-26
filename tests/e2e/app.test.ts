@@ -130,6 +130,36 @@ test("streams to a signed-in viewer and tears down active media when the sender 
   }
 });
 
+test("streams to a viewer who signs in after the camera is already running", async ({
+  browser, page: sender, baseURL, administratorPassword,
+}) => {
+  if (!baseURL) {
+    throw new Error("Missing test server URL");
+  }
+  await signIn(sender, baseURL, administratorPassword);
+  await sender.getByRole("button", { name: "Start Camera" }).click();
+  const localVideo = sender.getByRole("region", { name: "Camera preview" }).locator("video");
+  await expect.poll(() => localVideo.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(0);
+
+  const viewer = await browser.newPage();
+  try {
+    await signIn(viewer, baseURL, administratorPassword);
+    const remoteVideo = viewer.getByRole("region", { name: "Remote preview" }).locator("video");
+    await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => ({
+      hasStream: video.srcObject !== null,
+      rendering: video.videoWidth > 0,
+      playing: video.currentTime > 0,
+    }))).toEqual({ hasStream: true, rendering: true, playing: true });
+    const playbackTime = await remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime);
+    await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime))
+      .toBeGreaterThan(playbackTime);
+    expect(await viewer.getByRole("region", { name: "Camera preview" }).locator("video")
+      .evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+  } finally {
+    await viewer.close();
+  }
+});
+
 test("starts the camera only on request, reports denied permission and allows an explicit retry", async ({
   page, baseURL, administratorPassword,
 }) => {

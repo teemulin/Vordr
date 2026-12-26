@@ -116,6 +116,11 @@ connections are rejected until a slot is available. The current protocol support
 | `{ "type": "hello" }` | `{ "type": "hello", "version": "0.3.0", "peerCount": 1 }` (count varies) |
 | `{ "type": "ping" }` | `{ "type": "pong" }` |
 
+The first `hello` from a connection also notifies the other connected peer of
+the updated peer count, so a camera that starts before its viewer can begin
+streaming when the viewer joins. Subsequent `hello` requests only receive a
+response on the requesting connection.
+
 The server relays `offer`, `answer` and `ice-candidate` messages, and sends
 `peer-left` when a client disconnects so remaining clients close their peer
 connections and stop their camera tracks.

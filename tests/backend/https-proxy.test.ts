@@ -319,6 +319,35 @@ describe("real HTTPS reverse proxy and WSS", () => {
     });
   }, 15000);
 
+  it("notifies a waiting peer when a new peer first says hello, but not on subsequent requests", async () => {
+    const sender = await openSocket(await login());
+    const senderHello = once(sender, "message");
+    sender.send(JSON.stringify({ type: "hello" }));
+    expect(JSON.parse((await senderHello)[0].toString())).toMatchObject({ type: "hello", peerCount: 1 });
+
+    const viewer = await openSocket(await login());
+    const senderMessages: unknown[] = [];
+    sender.on("message", (data) => senderMessages.push(JSON.parse(data.toString())));
+    const viewerHello = once(viewer, "message");
+    viewer.send(JSON.stringify({ type: "hello" }));
+    expect(JSON.parse((await viewerHello)[0].toString())).toMatchObject({ type: "hello", peerCount: 2 });
+    // The pong fences all earlier server messages to this socket.
+    sender.send(JSON.stringify({ type: "ping" }));
+    await vi.waitFor(() => expect(senderMessages.at(-1)).toEqual({ type: "pong" }));
+    expect(senderMessages).toEqual([
+      expect.objectContaining({ type: "hello", peerCount: 2 }),
+      { type: "pong" },
+    ]);
+
+    senderMessages.length = 0;
+    const viewerNext = once(viewer, "message");
+    viewer.send(JSON.stringify({ type: "hello" }));
+    expect(JSON.parse((await viewerNext)[0].toString())).toMatchObject({ type: "hello", peerCount: 2 });
+    sender.send(JSON.stringify({ type: "ping" }));
+    await vi.waitFor(() => expect(senderMessages.at(-1)).toEqual({ type: "pong" }));
+    expect(senderMessages).toEqual([{ type: "pong" }]);
+  });
+
   it("revokes an expired session and closes its real signaling socket", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const cookie = await login();
