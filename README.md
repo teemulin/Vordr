@@ -19,7 +19,7 @@ The project emphasizes modern software engineering practices, security by defaul
 
 **Current milestone:** Sprint 3 – Remote Access planning
 
-The next planned release is v0.3.0. The latest published release is v0.2.0.
+This maintenance release, v0.3.1, updates the dependencies of v0.3.0 to address known security advisories. Remote access is planned for v0.4.0.
 The project is currently under active development.
 
 ## 🛠 Technology Stack
@@ -84,7 +84,7 @@ connections are rejected until a slot is available. The current protocol support
 
 | Client message | Server response |
 | --- | --- |
-| `{ "type": "hello" }` | `{ "type": "hello", "version": "0.3.0", "peerCount": 1 }` (count varies) |
+| `{ "type": "hello" }` | `{ "type": "hello", "version": "0.3.1", "peerCount": 1 }` (count varies) |
 | `{ "type": "ping" }` | `{ "type": "pong" }` |
 
 The server relays `offer`, `answer` and `ice-candidate` messages, and sends

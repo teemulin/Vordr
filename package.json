@@ -1,6 +1,6 @@
 {
   "name": "vordr",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A modern, secure and open-source remote camera server.",
   "private": true,
   "license": "MIT",
