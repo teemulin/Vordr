@@ -1,14 +1,14 @@
 # Project Status
 
 **Status:** Active
-**Last Updated:** 2026-12-17
+**Last Updated:** 2026-12-30
 **Owner:** Vörðr Project
 
 ## Releases
 
-The latest published release is **v0.2.0 Authentication**. The next planned
-release is **v0.3.0**, covering the Node.js 26 and dependency updates; it has
-not yet been published.
+**v0.3.0** covers the Node.js 26 and dependency updates. **v0.3.1** is a
+maintenance release updating vulnerable dependencies without adding remote
+access features.
 
 ## Current Sprint: Remote Access Planning
 
