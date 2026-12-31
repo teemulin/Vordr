@@ -4,7 +4,7 @@
 
 **Version:** 0.1  
 **Status:** Active  
-**Applies to:** Vörðr v0.3.0 and the 1.0 roadmap
+**Applies to:** Vörðr v0.4.0-rc.1 and the 1.0 roadmap
 
 ---
 

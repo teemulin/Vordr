@@ -1,7 +1,7 @@
 # 1.0 Implementation Backlog
 
 **Status:** Planned
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-31
 **Owner:** Vörðr Project
 
 This is the public milestone-level TODO list, ordered by dependencies. It is
@@ -89,11 +89,12 @@ See [roadmap](10-release-roadmap.md), [status](00-project-status.md),
   in reports, reviewed deployment guide and green CI.
   Candidate procedure: [private Tailscale Serve pilot](15-private-access-pilot.md).
   Actual device evidence is still pending.
-- [ ] **04-F — Release v0.4.0.** All 04 tasks complete; review scope, support
+- [ ] **04-F — Release stable v0.4.0.** All 04 tasks complete; review scope, support
   limitations, security checks, clean install instructions, current version
   and changelog/release notes. **Acceptance:** reviewed CI and actual
   two-device acceptance evidence on the release candidate; no unresolved
-  release-blocking security/functional issue.
+  release-blocking security/functional issue. The v0.4.0-rc.1 evaluation
+  candidate does not complete this task; actual 04-E evidence is still required.
 
 ## v0.5.0 — Connectivity and reliability
 
