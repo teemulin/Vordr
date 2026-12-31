@@ -424,6 +424,18 @@ for (const scenario of [
     const viewer = await browser.newPage();
     const interruptedPage = scenario.side === "sender" ? sender : viewer;
     try {
+      for (const page of [sender, viewer]) {
+        await page.addInitScript(() => {
+          const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+          navigator.mediaDevices.getUserMedia = (constraints) => {
+            const count = Number(sessionStorage.getItem("vordr-test-capture-requests") ?? "0");
+            sessionStorage.setItem("vordr-test-capture-requests", String(count + 1));
+            return capture(constraints);
+          };
+        });
+      }
+      const captureRequests = (page: Page): Promise<number> => page.evaluate(() =>
+        Number(sessionStorage.getItem("vordr-test-capture-requests") ?? "0"));
       // Capture the real browser peer and inject only its state-change
       // notification after establishing an actual fake-media stream.
       await interruptedPage.addInitScript(() => {
@@ -437,11 +449,15 @@ for (const scenario of [
       });
       await signIn(viewer, baseURL, administratorPassword);
       await signIn(sender, baseURL, administratorPassword);
+      expect(await captureRequests(sender)).toBe(0);
+      expect(await captureRequests(viewer)).toBe(0);
       await sender.getByRole("button", { name: "Start Camera" }).click();
       const localVideo = sender.getByRole("region", { name: "Camera preview" }).locator("video");
       const remoteVideo = viewer.getByRole("region", { name: "Remote preview" }).locator("video");
       await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime))
         .toBeGreaterThan(0);
+      expect(await captureRequests(sender)).toBe(1);
+      expect(await captureRequests(viewer)).toBe(0);
       const tracks = await localVideo.evaluateHandle((video: HTMLVideoElement) => (
         video.srcObject instanceof MediaStream ? video.srcObject.getVideoTracks() : []
       ));
@@ -484,8 +500,17 @@ for (const scenario of [
           .evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
         expect(await localVideo.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
         await expect(sender.getByRole("button", { name: "Start Camera" })).toBeEnabled();
+        expect(await captureRequests(sender)).toBe(1);
+        expect(await captureRequests(viewer)).toBe(0);
         await sender.getByRole("button", { name: "Start Camera" }).click();
-        await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(0);
+        await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) =>
+          video.srcObject instanceof MediaStream && video.getVideoPlaybackQuality().totalVideoFrames > 0)).toBe(true);
+        const recoveredFrames = await remoteVideo.evaluate((video: HTMLVideoElement) =>
+          video.getVideoPlaybackQuality().totalVideoFrames);
+        await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) =>
+          video.getVideoPlaybackQuality().totalVideoFrames)).toBeGreaterThan(recoveredFrames);
+        expect(await captureRequests(sender)).toBe(2);
+        expect(await captureRequests(viewer)).toBe(0);
       } finally {
         await tracks.dispose();
       }

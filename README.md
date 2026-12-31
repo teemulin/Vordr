@@ -123,7 +123,10 @@ response on the requesting connection.
 
 The server relays `offer`, `answer` and `ice-candidate` messages, and sends
 `peer-left` when a client disconnects so remaining clients close their peer
-connections and stop their camera tracks.
+connections and stop their camera tracks. The server sends a WebSocket ping
+frame every 30 seconds and removes a peer that has not responded by the next
+interval. After a network outage, a signaling slot may take up to about a
+minute to become available; retry the reload after that interval.
 
 Unknown message types receive `{ "type": "error", "message": "Unknown message type" }`.
 Invalid JSON closes the connection.
