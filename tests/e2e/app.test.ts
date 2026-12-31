@@ -409,3 +409,88 @@ test("does not replace a new active camera with a late result from a departed pe
     await replacementViewer.close();
   }
 });
+
+for (const scenario of [
+  { side: "sender", state: "disconnected" },
+  { side: "viewer", state: "failed" },
+] as const) {
+  test(`stops active media after the ${scenario.side} peer becomes ${scenario.state}`, async ({
+    browser, page: sender, baseURL, administratorPassword,
+  }) => {
+    if (!baseURL) {
+      throw new Error("Missing test server URL");
+    }
+
+    const viewer = await browser.newPage();
+    const interruptedPage = scenario.side === "sender" ? sender : viewer;
+    try {
+      // Capture the real browser peer and inject only its state-change
+      // notification after establishing an actual fake-media stream.
+      await interruptedPage.addInitScript(() => {
+        const BrowserPeer = window.RTCPeerConnection;
+        window.RTCPeerConnection = class extends BrowserPeer {
+          constructor(configuration?: RTCConfiguration) {
+            super(configuration);
+            Object.defineProperty(window, "__vordrTestPeer", { value: this, configurable: true });
+          }
+        };
+      });
+      await signIn(viewer, baseURL, administratorPassword);
+      await signIn(sender, baseURL, administratorPassword);
+      await sender.getByRole("button", { name: "Start Camera" }).click();
+      const localVideo = sender.getByRole("region", { name: "Camera preview" }).locator("video");
+      const remoteVideo = viewer.getByRole("region", { name: "Remote preview" }).locator("video");
+      await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime))
+        .toBeGreaterThan(0);
+      const tracks = await localVideo.evaluateHandle((video: HTMLVideoElement) => (
+        video.srcObject instanceof MediaStream ? video.srcObject.getVideoTracks() : []
+      ));
+      try {
+        expect(await tracks.evaluate((videos) => videos.length > 0 && videos.every((track) => track.readyState === "live")))
+          .toBe(true);
+        await interruptedPage.evaluate((state) => {
+          const connection = Reflect.get(window, "__vordrTestPeer") as RTCPeerConnection;
+          const video = document.querySelector<HTMLVideoElement>('section[aria-label="Remote preview"] video');
+          Object.defineProperty(window, "__vordrTestRemoteStream", { value: video?.srcObject });
+          Object.defineProperty(connection, "connectionState", { value: state, configurable: true });
+          connection.dispatchEvent(new Event("connectionstatechange"));
+        }, scenario.state);
+
+        // The signaling peer must also be informed so the other browser stops.
+        await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.srcObject === null)).toBe(true);
+        await expect.poll(() => localVideo.evaluate((video: HTMLVideoElement) => video.srcObject === null)).toBe(true);
+        await expect.poll(() => tracks.evaluate((videos) => videos.every((track) => track.readyState === "ended"))).toBe(true);
+        await expect(interruptedPage.getByRole("status")).toHaveText(`Peer connection ${scenario.state}. Reload to reconnect.`);
+        await expect(interruptedPage.getByRole("button", { name: "Start Camera" })).toBeDisabled();
+        await expect(interruptedPage.getByRole("button", { name: "Sign out" })).toBeEnabled();
+
+        if (scenario.side === "viewer") {
+          // A queued track notification must not restore the already-cleared preview.
+          await interruptedPage.evaluate(() => {
+            const connection = Reflect.get(window, "__vordrTestPeer") as RTCPeerConnection;
+            const stream = Reflect.get(window, "__vordrTestRemoteStream") as MediaStream;
+            if (!(stream instanceof MediaStream)) {
+              throw new Error("Missing original remote stream");
+            }
+            connection.dispatchEvent(Object.assign(new Event("track"), { streams: [stream] }));
+          });
+          expect(await remoteVideo.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+        }
+
+        // Explicit reload reconnects signaling, but must never start the camera.
+        await interruptedPage.reload();
+        await expect(interruptedPage.getByRole("button", { name: "Start Camera" })).toBeEnabled();
+        expect(await interruptedPage.getByRole("region", { name: "Camera preview" }).locator("video")
+          .evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+        expect(await localVideo.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+        await expect(sender.getByRole("button", { name: "Start Camera" })).toBeEnabled();
+        await sender.getByRole("button", { name: "Start Camera" }).click();
+        await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(0);
+      } finally {
+        await tracks.dispose();
+      }
+    } finally {
+      await viewer.close();
+    }
+  });
+}

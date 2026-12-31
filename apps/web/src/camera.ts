@@ -14,6 +14,7 @@ const view = createCameraView(app);
 const { startCameraButton, signOutButton, setStatusMessage } = view;
 startCameraButton.disabled = true;
 const localCamera = createLocalCamera();
+let connectionInterrupted = false;
 
 const signaling = createCameraSignaling({
   onOpen: () => {
@@ -27,9 +28,14 @@ const signaling = createCameraSignaling({
       window.location.reload();
       return;
     }
-    setStatusMessage("Signaling connection closed.");
+    if (!connectionInterrupted) {
+      setStatusMessage("Signaling connection closed.");
+    }
   },
   onMessage: (message) => {
+    if (connectionInterrupted) {
+      return;
+    }
     const connection = peer.getConnection();
     void handleSignalingMessage(message).catch(() => {
       if (connection === peer.getConnection() && connection.signalingState !== "closed") {
@@ -37,9 +43,23 @@ const signaling = createCameraSignaling({
       }
     });
   },
-  setStatusMessage,
+  setStatusMessage: (message) => {
+    if (!connectionInterrupted) {
+      setStatusMessage(message);
+    }
+  },
 });
-const peer = createCameraPeer(signaling.send, view.setRemotePreview, setStatusMessage);
+const peer = createCameraPeer(signaling.send, view.setRemotePreview, setStatusMessage, (state) => {
+  if (connectionInterrupted) {
+    return;
+  }
+  connectionInterrupted = true;
+  stopCamera();
+  startCameraButton.disabled = true;
+  // Closing signaling releases the slot and tells the other browser to stop media too.
+  signaling.close();
+  setStatusMessage(`Peer connection ${state}. Reload to reconnect.`);
+});
 
 const stopCamera = (): void => {
   peer.close();
@@ -66,7 +86,7 @@ const handleSignalingMessage = async (message: ServerMessage): Promise<void> => 
 };
 
 const startCamera = async (): Promise<void> => {
-  if (localCamera.getStream() !== null) {
+  if (connectionInterrupted || localCamera.getStream() !== null) {
     return;
   }
 
@@ -97,7 +117,7 @@ const startCamera = async (): Promise<void> => {
 
     setStatusMessage("Unable to start camera.");
   } finally {
-    if (connection === peer.getConnection() && signaling.isOpen()) {
+    if (!connectionInterrupted && connection === peer.getConnection() && signaling.isOpen()) {
       startCameraButton.disabled = false;
     }
   }

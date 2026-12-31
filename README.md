@@ -128,6 +128,13 @@ connections and stop their camera tracks.
 Unknown message types receive `{ "type": "error", "message": "Unknown message type" }`.
 Invalid JSON closes the connection.
 
+If the browser reports a disconnected or failed WebRTC peer, Vörðr clears
+both previews, stops local camera tracks and closes signaling so the other
+peer is notified. Reload to reconnect, then start the camera explicitly.
+The camera never restarts automatically. This behavior is tested with
+Chromium fake media and injected peer-state notifications; actual network
+loss and real-device recovery still need the private-access pilot.
+
 ## 📚 Documentation
 
 Project documentation is located in the `docs/` directory.
