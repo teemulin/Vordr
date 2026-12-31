@@ -349,7 +349,10 @@ test("stops a lone camera when signaling replies stop without a close event", as
     });
     await route.continue();
   });
+  const signalingConnection = page.waitForEvent("websocket", (socket) => socket.url().endsWith("/ws"));
   await signIn(page, baseURL, administratorPassword);
+  const signalingSocket = await signalingConnection;
+  expect(signalingSocket.isClosed()).toBe(false);
   expect(await heartbeatIntervalCount(page)).toBe(1);
   await page.getByRole("button", { name: "Start Camera" }).click();
   const preview = page.getByRole("region", { name: "Camera preview" }).locator("video");
@@ -371,8 +374,10 @@ test("stops a lone camera when signaling replies stop without a close event", as
     await expect.poll(() => receivedPongs).toBe(2);
     expect(await page.evaluate(() => Reflect.get(window, "__vordrHandledPongs"))).toBe(1);
     expect(await tracks.evaluate((tracks) => tracks.every((track) => track.readyState === "live"))).toBe(true);
+    expect(signalingSocket.isClosed()).toBe(false);
     await page.clock.fastForward(30_000);
     await expect(page.getByRole("status")).toHaveText("Signaling connection timed out. Reload to reconnect.");
+    await expect.poll(() => signalingSocket.isClosed()).toBe(true);
     expect(await heartbeatIntervalCount(page)).toBe(0);
     await expect.poll(() => tracks.evaluate((tracks) => tracks.every((track) => track.readyState === "ended"))).toBe(true);
     expect(await preview.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();

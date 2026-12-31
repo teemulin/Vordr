@@ -353,6 +353,8 @@ describe("real HTTPS reverse proxy and WSS", () => {
     expect((await closed)[0]).toBe(1006);
     expect(JSON.parse((await peerLeft)[0].toString())).toEqual({ type: "peer-left" });
     expect(healthy.readyState).toBe(WebSocket.OPEN);
+    await vi.waitFor(() => expect(healthyPings).toHaveLength(2), { timeout: 1000 });
+    expect(healthyPings[1]).not.toEqual(healthyPings[0]);
     // Only the healthy socket's heartbeat should remain scheduled.
     expect(vi.getTimerCount()).toBe(initialIntervals + 1);
     expect((await request("GET", "/api/auth/session", { cookie: staleCookie })).body).toBe('{"authenticated":true}');
