@@ -341,9 +341,15 @@ describe("real HTTPS reverse proxy and WSS", () => {
     const pong = once(healthy, "message");
     healthy.send(JSON.stringify({ type: "ping" }));
     expect(JSON.parse((await pong)[0].toString())).toEqual({ type: "pong" });
+    // An unsolicited protocol pong must not acknowledge the pending ping.
+    stale.pong(Buffer.from("unsolicited"));
+    const staleRoundtrip = once(stale, "message");
+    stale.send(JSON.stringify({ type: "ping" }));
+    expect(JSON.parse((await staleRoundtrip)[0].toString())).toEqual({ type: "pong" });
     const closed = once(stale, "close");
     const peerLeft = once(healthy, "message");
     await vi.advanceTimersByTimeAsync(30_000);
+    await vi.waitFor(() => expect(stale.readyState).toBe(WebSocket.CLOSED), { timeout: 1000 });
     expect((await closed)[0]).toBe(1006);
     expect(JSON.parse((await peerLeft)[0].toString())).toEqual({ type: "peer-left" });
     expect(healthy.readyState).toBe(WebSocket.OPEN);

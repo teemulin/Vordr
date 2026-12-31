@@ -262,6 +262,51 @@ test("clears active media and stops the camera when the viewer leaves", async ({
   }
 });
 
+async function observeHeartbeatIntervals(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const active = new Set<number>();
+    const set = window.setInterval.bind(window);
+    const clear = window.clearInterval.bind(window);
+    Reflect.set(window, "setInterval", (handler: TimerHandler, delay?: number, ...args: unknown[]) => {
+      const id = set(handler, delay, ...args);
+      if (delay === 30_000) active.add(id);
+      return id;
+    });
+    Reflect.set(window, "clearInterval", (id?: number) => {
+      if (id !== undefined) active.delete(id);
+      clear(id);
+    });
+    Reflect.set(window, "__vordrHeartbeatIntervals", active);
+  });
+}
+
+async function heartbeatIntervalCount(page: Page): Promise<number> {
+  return page.evaluate(() => (Reflect.get(window, "__vordrHeartbeatIntervals") as Set<number>).size);
+}
+
+test("clears the browser heartbeat when the signaling socket closes normally", async ({ page, baseURL, administratorPassword }) => {
+  if (!baseURL) throw new Error("Missing test server URL");
+  await page.route("**/api/auth/session", async (route) => {
+    await observeHeartbeatIntervals(page);
+    await page.evaluate(() => {
+      const BrowserSocket = window.WebSocket;
+      window.WebSocket = class extends BrowserSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          Reflect.set(window, "__vordrTestSocket", this);
+        }
+      };
+    });
+    await route.continue();
+  });
+  await signIn(page, baseURL, administratorPassword);
+  expect(await heartbeatIntervalCount(page)).toBe(1);
+  await page.evaluate(() => (Reflect.get(window, "__vordrTestSocket") as WebSocket).close(1000));
+  await expect(page.getByRole("status")).toHaveText("Signaling connection closed. Reload to reconnect.");
+  expect(await heartbeatIntervalCount(page)).toBe(0);
+  await expect(page.getByRole("button", { name: "Start Camera" })).toBeDisabled();
+});
+
 test("stops a lone camera when signaling replies stop without a close event", async ({ page, baseURL, administratorPassword }) => {
   if (!baseURL) throw new Error("Missing test server URL");
   let receivedPongs = 0;
@@ -280,6 +325,7 @@ test("stops a lone camera when signaling replies stop without a close event", as
   });
   // Install after Playwright's routing shim, before the authenticated app opens signaling.
   await page.route("**/api/auth/session", async (route) => {
+    await observeHeartbeatIntervals(page);
     await page.evaluate(() => {
       const BrowserSocket = window.WebSocket;
       let handledPongs = 0;
@@ -304,6 +350,7 @@ test("stops a lone camera when signaling replies stop without a close event", as
     await route.continue();
   });
   await signIn(page, baseURL, administratorPassword);
+  expect(await heartbeatIntervalCount(page)).toBe(1);
   await page.getByRole("button", { name: "Start Camera" }).click();
   const preview = page.getByRole("region", { name: "Camera preview" }).locator("video");
   await expect.poll(() => preview.evaluate((video: HTMLVideoElement) => video.srcObject instanceof MediaStream)).toBe(true);
@@ -326,6 +373,7 @@ test("stops a lone camera when signaling replies stop without a close event", as
     expect(await tracks.evaluate((tracks) => tracks.every((track) => track.readyState === "live"))).toBe(true);
     await page.clock.fastForward(30_000);
     await expect(page.getByRole("status")).toHaveText("Signaling connection timed out. Reload to reconnect.");
+    expect(await heartbeatIntervalCount(page)).toBe(0);
     await expect.poll(() => tracks.evaluate((tracks) => tracks.every((track) => track.readyState === "ended"))).toBe(true);
     expect(await preview.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
     await expect(page.getByRole("button", { name: "Start Camera" })).toBeDisabled();

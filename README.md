@@ -127,10 +127,10 @@ response on the requesting connection.
 The server relays `offer`, `answer` and `ice-candidate` messages, and sends
 `peer-left` when a client disconnects so remaining clients close their peer
 connections and stop their camera tracks. The server sends a WebSocket ping
-frame every 30 seconds and removes a peer that has not responded by the next
-interval. After a network outage, a signaling slot may take up to about a
-minute to become available; retry the reload after that interval. The browser
-also sends a JSON ping every 30 seconds; if no pong arrives by the next
+frame every 30 seconds and removes a peer that has not returned the matching
+pong by the next interval. After a network outage, a signaling slot may take
+up to about a minute to become available; retry the reload after that interval.
+The browser also sends a JSON ping every 30 seconds; if no pong arrives by the next
 interval, it stops capture and requires a reload, even without a viewer.
 Browser timer scheduling can delay detection while the device is suspended.
 
@@ -139,7 +139,8 @@ Invalid JSON closes the connection.
 
 If the browser reports a disconnected or failed WebRTC peer, Vörðr clears
 both previews, stops local camera tracks and closes signaling so the other
-peer is notified. Reload to reconnect, then start the camera explicitly.
+peer is notified. Reload each browser that asks to reconnect, then start the
+camera explicitly.
 The camera never restarts automatically. This behavior is tested with
 Chromium fake media and injected peer-state notifications; actual network
 loss and real-device recovery still need the private-access pilot.
