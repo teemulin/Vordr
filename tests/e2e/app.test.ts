@@ -265,29 +265,43 @@ test("clears active media and stops the camera when the viewer leaves", async ({
 test("stops a lone camera when signaling replies stop without a close event", async ({ page, baseURL, administratorPassword }) => {
   if (!baseURL) throw new Error("Missing test server URL");
   let receivedPongs = 0;
-  let dropPongs = false;
-  let forwardedPongs = 0;
+  const heldPongs: Array<() => void> = [];
   await page.clock.install();
-  await page.addInitScript(() => {
-    const BrowserSocket = window.WebSocket;
-    window.WebSocket = class extends BrowserSocket {
-      constructor(url: string | URL, protocols?: string | string[]) {
-        super(url, protocols);
-        // Simulate a transport failure whose close notification never arrives.
-        this.addEventListener("close", (event) => event.stopImmediatePropagation());
-      }
-    };
-  });
   await page.routeWebSocket("**/ws", (route) => {
     const server = route.connectToServer();
     server.onMessage((message) => {
       if (typeof message === "string" && JSON.parse(message).type === "pong") {
         receivedPongs++;
-        if (dropPongs) return;
-        forwardedPongs++;
+        if (receivedPongs === 1) heldPongs.push(() => route.send(message));
+        return;
       }
       route.send(message);
     });
+  });
+  // Install after Playwright's routing shim, before the authenticated app opens signaling.
+  await page.route("**/api/auth/session", async (route) => {
+    await page.evaluate(() => {
+      const BrowserSocket = window.WebSocket;
+      let handledPongs = 0;
+      Reflect.set(window, "__vordrHandledPongs", handledPongs);
+      window.WebSocket = class extends BrowserSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          // Simulate a transport failure whose close notification never arrives.
+          this.addEventListener("close", (event) => event.stopImmediatePropagation());
+          // The app registers its message handler synchronously before open.
+          // Observe pong delivery after that handler, not when the proxy sends it.
+          this.addEventListener("open", () => {
+            this.addEventListener("message", (event) => {
+              if (typeof event.data === "string" && JSON.parse(event.data).type === "pong") {
+                Reflect.set(window, "__vordrHandledPongs", ++handledPongs);
+              }
+            });
+          });
+        }
+      };
+    });
+    await route.continue();
   });
   await signIn(page, baseURL, administratorPassword);
   await page.getByRole("button", { name: "Start Camera" }).click();
@@ -296,12 +310,20 @@ test("stops a lone camera when signaling replies stop without a close event", as
   const tracks = await preview.evaluateHandle((video: HTMLVideoElement) =>
     video.srcObject instanceof MediaStream ? video.srcObject.getTracks() : []);
   try {
-    await page.clock.fastForward(30_000);
-    await expect.poll(() => forwardedPongs).toBe(1);
+    expect(await tracks.evaluate((tracks) => tracks.length)).toBeGreaterThan(0);
     expect(await tracks.evaluate((tracks) => tracks.every((track) => track.readyState === "live"))).toBe(true);
-    dropPongs = true;
+    await page.clock.fastForward(30_000);
+    await expect.poll(() => heldPongs.length).toBe(1);
+    expect(await page.evaluate(() => Reflect.get(window, "__vordrHandledPongs"))).toBe(0);
+    const deliverPong = heldPongs.shift();
+    if (!deliverPong) throw new Error("Missing first pong");
+    deliverPong();
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, "__vordrHandledPongs"))).toBe(1);
+    expect(await tracks.evaluate((tracks) => tracks.every((track) => track.readyState === "live"))).toBe(true);
     await page.clock.fastForward(30_000);
     await expect.poll(() => receivedPongs).toBe(2);
+    expect(await page.evaluate(() => Reflect.get(window, "__vordrHandledPongs"))).toBe(1);
+    expect(await tracks.evaluate((tracks) => tracks.every((track) => track.readyState === "live"))).toBe(true);
     await page.clock.fastForward(30_000);
     await expect(page.getByRole("status")).toHaveText("Signaling connection timed out. Reload to reconnect.");
     await expect.poll(() => tracks.evaluate((tracks) => tracks.every((track) => track.readyState === "ended"))).toBe(true);
