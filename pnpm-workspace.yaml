@@ -1,6 +1,8 @@
 packages:
   - "apps/*"
 overrides:
+  # Remove when a stable @fastify/static release supports glob 15.
+  "@fastify/static>glob": "15.0.20"
   "postcss>nanoid": "^3.3.18"
   "postcss>source-map-js": "^1.2.2"
 allowBuilds:
