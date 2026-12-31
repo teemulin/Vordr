@@ -1,16 +1,17 @@
 # Project Status
 
 **Status:** Active
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-31
 **Owner:** Vörðr Project
 
 ## Releases
 
-Latest published release: **[v0.3.0](https://github.com/teemulin/Vordr/releases/tag/v0.3.0)**
-(Node.js 26 and dependency updates). Next planned release: **v0.4.0 Safe private
-remote access**. Current main contains post-release dependency and CI maintenance
-changes, the camera lifecycle refactor and the explicit HTTPS proxy contract;
-it is not a new tagged release.
+Latest stable release: **[v0.3.1](https://github.com/teemulin/Vordr/releases/tag/v0.3.1)**
+(dependency security fixes). Current development version: **v0.4.0-rc.1**.
+This prerelease candidate includes the camera lifecycle refactor, explicit
+HTTPS proxy contract and dependency fixes. The 04-E physical device pilot
+is still pending; the candidate is not verified for remote or mobile production
+use. Stable v0.4.0 remains gated on that pilot.
 
 ## Verified baseline
 
@@ -28,6 +29,11 @@ it is not a new tagged release.
   rejected metadata and session teardown. The browser tests cover anonymous access rejection,
   real fake-camera playback, permission denial and retry, session revocation,
   peer departure and delayed capture cleanup including a replacement peer.
+- [PR #33](https://github.com/teemulin/Vordr/pull/33) updated the static-file
+  glob dependency; the [main CI](https://github.com/teemulin/Vordr/actions/runs/52945384684)
+  passed after merge. The change passed 71 backend and 7 Chromium tests,
+  with zero known vulnerabilities in full and production dependency audits
+  at the time of verification.
 - [CodeQL analysis](https://github.com/teemulin/Vordr/actions/runs/51648772779)
   completed on the same baseline. These automated checks do not prove physical
   camera or remote connectivity.
@@ -40,7 +46,7 @@ it is not a new tagged release.
    first private deployment candidate.
 3. Follow the [candidate 04-E pilot procedure](15-private-access-pilot.md)
    on a real camera device and separate viewer device; record safe failure
-   and recovery behavior before releasing v0.4.0.
+   and recovery behavior before releasing stable v0.4.0.
 
 The [release roadmap](10-release-roadmap.md) defines milestones and the
 [implementation backlog](14-implementation-backlog.md) defines tasks and
