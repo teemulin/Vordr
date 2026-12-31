@@ -221,8 +221,9 @@ pnpm start
 
 Open `http://127.0.0.1:3000` and sign in again. Stop the local test when
 finished. Keep only the redacted acceptance matrix for review. A failed or
-unrun gate blocks 04-E and v0.4.0; do not mark the backlog complete or publish
-a release on the basis of this procedure.
+unrun gate blocks 04-E and stable v0.4.0; do not mark the backlog complete
+or claim verified remote/mobile support. The v0.4.0-rc.1 evaluation candidate
+does not satisfy these gates.
 
 ## Vendor references (reviewed 2026-12-24)
 

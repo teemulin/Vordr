@@ -2,7 +2,7 @@
 
 > A modern, secure and open-source remote camera server.
 
-Vörðr is a privacy-first, self-hosted camera application for one operator. Its planned 1.0 use case is to turn a supported phone or computer browser into a camera and view its live video from another authorized device, without hosted video storage or an application-level media relay. Remote and mobile support must be verified before release.
+Vörðr is a privacy-first, self-hosted camera application for one operator. Its planned 1.0 use case is to turn a supported phone or computer browser into a camera and view its live video from another authorized device, without hosted video storage or an application-level media relay. Remote and mobile support must be verified before a stable release.
 
 The project emphasizes modern software engineering practices, security by default, and maintainable architecture. It also serves as a professional portfolio project demonstrating high-quality software craftsmanship.
 
@@ -17,9 +17,12 @@ The project emphasizes modern software engineering practices, security by defaul
 
 ## 🚧 Project Status
 
-**Current milestone:** v0.4.0 – Safe private remote access (implementation)
+**Current milestone:** v0.4.0 – Safe private remote access (device pilot pending)
 
-The next planned release is v0.4.0. The latest published release is v0.3.0.
+The current development version is **v0.4.0-rc.1**, an evaluation-only
+prerelease candidate. The latest stable release is [v0.3.1](https://github.com/teemulin/Vordr/releases/tag/v0.3.1).
+The real Mac/phone and Tailscale Serve pilot has not been run. Do not treat
+this candidate as verified remote/mobile support or use it for production deployment.
 The project is currently under active development. See the [release roadmap](docs/handbook/10-release-roadmap.md)
 and [implementation backlog](docs/handbook/14-implementation-backlog.md) for the path to 1.0.
 
@@ -113,7 +116,7 @@ connections are rejected until a slot is available. The current protocol support
 
 | Client message | Server response |
 | --- | --- |
-| `{ "type": "hello" }` | `{ "type": "hello", "version": "0.3.0", "peerCount": 1 }` (count varies) |
+| `{ "type": "hello" }` | `{ "type": "hello", "version": "0.4.0-rc.1", "peerCount": 1 }` (count varies) |
 | `{ "type": "ping" }` | `{ "type": "pong" }` |
 
 The first `hello` from a connection also notifies the other connected peer of

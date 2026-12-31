@@ -2,7 +2,7 @@
 
 **Version:** 0.2
 **Status:** Active
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-31
 **Owner:** Vörðr Project
 
 ## Purpose
@@ -19,9 +19,14 @@ until their acceptance checks have passed.
 | --- | --- |
 | [v0.1.0](https://github.com/teemulin/Vordr/releases/tag/v0.1.0) | Foundation and walking skeleton: pnpm workspace, Fastify, browser camera preview, WebRTC signaling and initial tests. |
 | [v0.2.0](https://github.com/teemulin/Vordr/releases/tag/v0.2.0) | Local administrator, SQLite, Argon2id, revocable sessions, audit events and security middleware. |
-| [v0.3.0](https://github.com/teemulin/Vordr/releases/tag/v0.3.0) | Node.js 26 and dependency updates. Current baseline is local-only; remote access is not yet supported. |
+| [v0.3.0](https://github.com/teemulin/Vordr/releases/tag/v0.3.0) | Node.js 26 and dependency updates. Local-only baseline. |
+| [v0.3.1](https://github.com/teemulin/Vordr/releases/tag/v0.3.1) | Security maintenance for the v0.3.0 baseline. |
 
 ## v0.4.0 — Safe private remote access
+
+**v0.4.0-rc.1:** Evaluation-only prerelease candidate before the physical
+04-E pilot. It does not satisfy the stable release exit gate or establish
+remote/mobile compatibility.
 
 **Goal:** A single operator can explicitly start a camera in a browser on one
 device and view fresh video from another authorized device on a private HTTPS
