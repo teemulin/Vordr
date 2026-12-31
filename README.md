@@ -126,7 +126,10 @@ The server relays `offer`, `answer` and `ice-candidate` messages, and sends
 connections and stop their camera tracks. The server sends a WebSocket ping
 frame every 30 seconds and removes a peer that has not responded by the next
 interval. After a network outage, a signaling slot may take up to about a
-minute to become available; retry the reload after that interval.
+minute to become available; retry the reload after that interval. The browser
+also sends a JSON ping every 30 seconds; if no pong arrives by the next
+interval, it stops capture and requires a reload, even without a viewer.
+Browser timer scheduling can delay detection while the device is suspended.
 
 Unknown message types receive `{ "type": "error", "message": "Unknown message type" }`.
 Invalid JSON closes the connection.

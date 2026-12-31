@@ -96,9 +96,9 @@ test("streams to a signed-in viewer and tears down active media when the sender 
     await idle.goto(baseURL);
     await idle.getByLabel("Administrator password").fill(administratorPassword);
     await idle.getByRole("button", { name: "Sign in" }).click();
-    await expect(idle.getByRole("status")).toHaveText("Signaling connection closed.");
+    await expect(idle.getByRole("status")).toHaveText("Signaling connection closed. Reload to reconnect.");
     await idle.reload();
-    await expect(idle.getByRole("status")).toHaveText("Signaling connection closed.");
+    await expect(idle.getByRole("status")).toHaveText("Signaling connection closed. Reload to reconnect.");
     await idle.close();
     const playbackTime = await remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime);
     await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime))
@@ -262,6 +262,58 @@ test("clears active media and stops the camera when the viewer leaves", async ({
   }
 });
 
+test("stops a lone camera when signaling replies stop without a close event", async ({ page, baseURL, administratorPassword }) => {
+  if (!baseURL) throw new Error("Missing test server URL");
+  let receivedPongs = 0;
+  let dropPongs = false;
+  let forwardedPongs = 0;
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const BrowserSocket = window.WebSocket;
+    window.WebSocket = class extends BrowserSocket {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        // Simulate a transport failure whose close notification never arrives.
+        this.addEventListener("close", (event) => event.stopImmediatePropagation());
+      }
+    };
+  });
+  await page.routeWebSocket("**/ws", (route) => {
+    const server = route.connectToServer();
+    server.onMessage((message) => {
+      if (typeof message === "string" && JSON.parse(message).type === "pong") {
+        receivedPongs++;
+        if (dropPongs) return;
+        forwardedPongs++;
+      }
+      route.send(message);
+    });
+  });
+  await signIn(page, baseURL, administratorPassword);
+  await page.getByRole("button", { name: "Start Camera" }).click();
+  const preview = page.getByRole("region", { name: "Camera preview" }).locator("video");
+  await expect.poll(() => preview.evaluate((video: HTMLVideoElement) => video.srcObject instanceof MediaStream)).toBe(true);
+  const tracks = await preview.evaluateHandle((video: HTMLVideoElement) =>
+    video.srcObject instanceof MediaStream ? video.srcObject.getTracks() : []);
+  try {
+    await page.clock.fastForward(30_000);
+    await expect.poll(() => forwardedPongs).toBe(1);
+    expect(await tracks.evaluate((tracks) => tracks.every((track) => track.readyState === "live"))).toBe(true);
+    dropPongs = true;
+    await page.clock.fastForward(30_000);
+    await expect.poll(() => receivedPongs).toBe(2);
+    await page.clock.fastForward(30_000);
+    await expect(page.getByRole("status")).toHaveText("Signaling connection timed out. Reload to reconnect.");
+    await expect.poll(() => tracks.evaluate((tracks) => tracks.every((track) => track.readyState === "ended"))).toBe(true);
+    expect(await preview.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+    await expect(page.getByRole("button", { name: "Start Camera" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
+    await page.clock.fastForward(60_000);
+    expect(receivedPongs).toBe(2);
+    expect(await preview.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+  } finally { await tracks.dispose(); }
+});
+
 interface PendingCapture {
   tracks: MediaStreamTrack[];
   release: (() => void) | null;
@@ -324,6 +376,67 @@ test("stops a delayed camera capture that resolves after its peer has left", asy
   } finally {
     await viewer.close();
   }
+});
+
+test("stops a delayed viewer capture that resolves after peer failure", async ({
+  browser, page: sender, baseURL, administratorPassword,
+}) => {
+  if (!baseURL) throw new Error("Missing test server URL");
+  const viewer = await browser.newPage();
+  try {
+    await viewer.addInitScript(() => {
+      const BrowserPeer = window.RTCPeerConnection;
+      window.RTCPeerConnection = class extends BrowserPeer {
+        constructor(configuration?: RTCConfiguration) {
+          super(configuration);
+          Object.defineProperty(window, "__vordrTestPeer", { value: this, configurable: true });
+        }
+      };
+    });
+    await signIn(viewer, baseURL, administratorPassword);
+    await signIn(sender, baseURL, administratorPassword);
+    await sender.getByRole("button", { name: "Start Camera" }).click();
+    const remoteVideo = viewer.getByRole("region", { name: "Remote preview" }).locator("video");
+    await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(0);
+    await viewer.evaluate(() => {
+      const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      const capture: PendingCapture = { tracks: [], release: null };
+      Object.defineProperty(window, "__vordrPendingCapture", { value: capture });
+      navigator.mediaDevices.getUserMedia = async (constraints) => {
+        const stream = await getUserMedia(constraints);
+        capture.tracks = stream.getTracks();
+        await new Promise<void>((resolve) => { capture.release = resolve; });
+        return stream;
+      };
+    });
+    await viewer.getByRole("button", { name: "Start Camera" }).click();
+    await expect.poll(() => viewer.evaluate(() => {
+      const capture = Reflect.get(window, "__vordrPendingCapture") as PendingCapture;
+      return capture.release !== null && capture.tracks.length > 0 &&
+        capture.tracks.every((track) => track.readyState === "live");
+    })).toBe(true);
+    await viewer.evaluate(() => {
+      const connection = Reflect.get(window, "__vordrTestPeer") as RTCPeerConnection;
+      Object.defineProperty(connection, "connectionState", { value: "failed", configurable: true });
+      connection.dispatchEvent(new Event("connectionstatechange"));
+    });
+    await expect(viewer.getByRole("status")).toHaveText("Peer connection failed. Reload to reconnect.");
+    const localVideo = viewer.getByRole("region", { name: "Camera preview" }).locator("video");
+    expect(await localVideo.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+    await viewer.evaluate(() => {
+      const capture = Reflect.get(window, "__vordrPendingCapture") as PendingCapture;
+      if (capture.release === null) throw new Error("Missing pending capture");
+      capture.release();
+      capture.release = null;
+    });
+    await expect.poll(() => viewer.evaluate(() => {
+      const capture = Reflect.get(window, "__vordrPendingCapture") as PendingCapture;
+      return capture.tracks.length > 0 && capture.tracks.every((track) => track.readyState === "ended");
+    })).toBe(true);
+    expect(await localVideo.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+    expect(await remoteVideo.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+    await expect(viewer.getByRole("button", { name: "Start Camera" })).toBeDisabled();
+  } finally { await viewer.close(); }
 });
 
 test("does not replace a new active camera with a late result from a departed peer", async ({

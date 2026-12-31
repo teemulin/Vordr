@@ -1,8 +1,11 @@
 import type { ClientMessage, ServerMessage } from "../../../src/protocol/websocket.js";
 
+const HEARTBEAT_INTERVAL_MS = 30_000;
+
 interface SignalingHandlers {
   readonly onOpen: () => void;
   readonly onClose: (event: CloseEvent) => void;
+  readonly onTimeout: () => void;
   readonly onMessage: (message: ServerMessage) => void;
   readonly setStatusMessage: (message: string) => void;
 }
@@ -56,28 +59,59 @@ function isServerMessage(value: unknown): value is ServerMessage {
 }
 
 export function createCameraSignaling({
-  onOpen, onClose, onMessage, setStatusMessage,
+  onOpen, onClose, onTimeout, onMessage, setStatusMessage,
 }: SignalingHandlers): CameraSignaling {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const websocketUrl = `${protocol}//${window.location.host}/ws`;
   const signalingSocket = new WebSocket(websocketUrl);
+  let heartbeat: number | undefined;
+  let awaitingPong = false;
+  let closed = false;
+
+  const stopHeartbeat = (): void => {
+    window.clearInterval(heartbeat);
+    heartbeat = undefined;
+  };
+
+  const close = (): void => {
+    if (closed) return;
+    closed = true;
+    stopHeartbeat();
+    signalingSocket.close();
+  };
 
   const sendSignalingMessage = (message: ClientMessage): void => {
-    if (signalingSocket.readyState !== WebSocket.OPEN) {
+    if (closed || signalingSocket.readyState !== WebSocket.OPEN) {
       return;
     }
 
     signalingSocket.send(JSON.stringify(message));
   };
 
-  signalingSocket.addEventListener("open", onOpen);
-  signalingSocket.addEventListener("close", onClose);
+  signalingSocket.addEventListener("open", () => {
+    if (closed) return;
+    heartbeat = window.setInterval(() => {
+      if (awaitingPong || signalingSocket.readyState !== WebSocket.OPEN) {
+        close();
+        onTimeout();
+        return;
+      }
+      awaitingPong = true;
+      sendSignalingMessage({ type: "ping" });
+    }, HEARTBEAT_INTERVAL_MS);
+    onOpen();
+  });
+  signalingSocket.addEventListener("close", (event) => {
+    closed = true;
+    stopHeartbeat();
+    onClose(event);
+  });
   signalingSocket.addEventListener("error", () => {
-    setStatusMessage("Signaling connection failed.");
+    if (!closed) setStatusMessage("Signaling connection failed. Reload to reconnect.");
   });
 
   signalingSocket.addEventListener("message", (event) => {
-    if (typeof event.data !== "string") {
+    if (closed || typeof event.data !== "string") {
       return;
     }
 
@@ -94,12 +128,16 @@ export function createCameraSignaling({
       setStatusMessage("Received unsupported signaling message.");
       return;
     }
+    if (parsed.type === "pong") {
+      awaitingPong = false;
+      return;
+    }
     onMessage(parsed);
   });
 
   return {
-    isOpen: () => signalingSocket.readyState === WebSocket.OPEN,
+    isOpen: () => !closed && signalingSocket.readyState === WebSocket.OPEN,
     send: sendSignalingMessage,
-    close: () => { signalingSocket.close(); },
+    close,
   };
 }

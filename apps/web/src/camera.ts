@@ -29,9 +29,10 @@ const signaling = createCameraSignaling({
       return;
     }
     if (!connectionInterrupted) {
-      setStatusMessage("Signaling connection closed.");
+      setStatusMessage("Signaling connection closed. Reload to reconnect.");
     }
   },
+  onTimeout: () => interruptConnection("Signaling connection timed out. Reload to reconnect."),
   onMessage: (message) => {
     if (connectionInterrupted) {
       return;
@@ -50,6 +51,10 @@ const signaling = createCameraSignaling({
   },
 });
 const peer = createCameraPeer(signaling.send, view.setRemotePreview, setStatusMessage, (state) => {
+  interruptConnection(`Peer connection ${state}. Reload to reconnect.`);
+});
+
+const interruptConnection = (message: string): void => {
   if (connectionInterrupted) {
     return;
   }
@@ -58,8 +63,8 @@ const peer = createCameraPeer(signaling.send, view.setRemotePreview, setStatusMe
   startCameraButton.disabled = true;
   // Closing signaling releases the slot and tells the other browser to stop media too.
   signaling.close();
-  setStatusMessage(`Peer connection ${state}. Reload to reconnect.`);
-});
+  setStatusMessage(message);
+};
 
 const stopCamera = (): void => {
   peer.close();
