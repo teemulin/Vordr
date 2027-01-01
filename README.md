@@ -141,8 +141,10 @@ If the browser reports a disconnected or failed WebRTC peer, Vörðr clears
 both previews, stops local camera tracks and closes signaling so the other
 peer is notified. Reload each browser that asks to reconnect, then start the
 camera explicitly.
+If signaling is already closing, a new capture is blocked and a pending
+capture is discarded before publishing its preview or attaching tracks.
 The camera never restarts automatically. This behavior is tested with
-Chromium fake media and injected peer-state notifications; actual network
+Chromium fake media and injected connection-state notifications; actual network
 loss and real-device recovery still need the private-access pilot.
 
 ## 📚 Documentation

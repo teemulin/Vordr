@@ -394,6 +394,120 @@ interface PendingCapture {
   release: (() => void) | null;
 }
 
+async function observeClosingSocket(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const BrowserSocket = window.WebSocket;
+    window.WebSocket = class extends BrowserSocket {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        Reflect.set(window, "__vordrTestSocket", this);
+        // Suppress the application's close notification so close-event cleanup
+        // cannot hide media started or published while signaling is closing.
+        this.addEventListener("close", (event) => event.stopImmediatePropagation());
+      }
+    };
+    const BrowserPeer = window.RTCPeerConnection;
+    window.RTCPeerConnection = class extends BrowserPeer {
+      constructor(configuration?: RTCConfiguration) {
+        super(configuration);
+        Reflect.set(window, "__vordrTestPeer", this);
+      }
+    };
+  });
+}
+
+test("does not request new camera capture while signaling is closing", async ({ page, baseURL, administratorPassword }) => {
+  if (!baseURL) throw new Error("Missing test server URL");
+  await observeClosingSocket(page);
+  await signIn(page, baseURL, administratorPassword);
+  const start = page.getByRole("button", { name: "Start Camera" });
+  const observation = await start.evaluate((button: HTMLButtonElement) => {
+    const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    let requests = 0;
+    navigator.mediaDevices.getUserMedia = (constraints) => {
+      requests++;
+      return getUserMedia(constraints);
+    };
+    const socket = Reflect.get(window, "__vordrTestSocket") as WebSocket;
+    socket.close(1000);
+    const closing = socket.readyState === WebSocket.CLOSING;
+    // Click in the same JavaScript turn as close(), before a close event.
+    button.click();
+    return { closing, requests };
+  });
+  expect(observation).toEqual({ closing: true, requests: 0 });
+  await expect(start).toBeDisabled();
+  await expect(page.getByRole("status")).toHaveText("Signaling connection closed. Reload to reconnect.");
+  expect(await page.getByRole("region", { name: "Camera preview" }).locator("video")
+    .evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+});
+
+test("discards a pending camera capture when signaling starts closing", async ({ page, baseURL, administratorPassword }) => {
+  if (!baseURL) throw new Error("Missing test server URL");
+  await observeClosingSocket(page);
+  await signIn(page, baseURL, administratorPassword);
+  await page.evaluate(() => {
+    const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    const capture: PendingCapture = { tracks: [], release: null };
+    Reflect.set(window, "__vordrPendingCapture", capture);
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      const stream = await getUserMedia(constraints);
+      capture.tracks = stream.getTracks();
+      await new Promise<void>((resolve) => { capture.release = resolve; });
+      return stream;
+    };
+    const peer = Reflect.get(window, "__vordrTestPeer") as RTCPeerConnection;
+    const addTrack = peer.addTrack.bind(peer);
+    let attachments = 0;
+    Object.defineProperty(window, "__vordrTrackAttachments", { get: () => attachments });
+    peer.addTrack = (track, ...streams) => {
+      attachments++;
+      return addTrack(track, ...streams);
+    };
+    const video = document.querySelector<HTMLVideoElement>('section[aria-label="Camera preview"] video');
+    const source = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "srcObject");
+    if (!video || !source?.get || !source.set) throw new Error("Missing video source property");
+    let publications = 0;
+    Object.defineProperty(window, "__vordrPreviewPublications", { get: () => publications });
+    Object.defineProperty(video, "srcObject", {
+      get: () => source.get?.call(video),
+      set: (stream: MediaProvider | null) => {
+        if (stream !== null) publications++;
+        source.set?.call(video, stream);
+      },
+    });
+  });
+  const start = page.getByRole("button", { name: "Start Camera" });
+  await start.click();
+  await expect.poll(() => page.evaluate(() => {
+    const capture = Reflect.get(window, "__vordrPendingCapture") as PendingCapture;
+    return capture.release !== null && capture.tracks.length > 0 &&
+      capture.tracks.every((track) => track.readyState === "live");
+  })).toBe(true);
+  const closing = await page.evaluate(() => {
+    const socket = Reflect.get(window, "__vordrTestSocket") as WebSocket;
+    const capture = Reflect.get(window, "__vordrPendingCapture") as PendingCapture;
+    if (capture.release === null) throw new Error("Missing pending capture");
+    socket.close(1000);
+    const closing = socket.readyState === WebSocket.CLOSING;
+    // Resolve the capture while close notification is still suppressed.
+    capture.release();
+    capture.release = null;
+    return closing;
+  });
+  expect(closing).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const capture = Reflect.get(window, "__vordrPendingCapture") as PendingCapture;
+    return capture.tracks.length > 0 && capture.tracks.every((track) => track.readyState === "ended");
+  })).toBe(true);
+  expect(await page.evaluate(() => Reflect.get(window, "__vordrTrackAttachments"))).toBe(0);
+  expect(await page.evaluate(() => Reflect.get(window, "__vordrPreviewPublications"))).toBe(0);
+  expect(await page.getByRole("region", { name: "Camera preview" }).locator("video")
+    .evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+  await expect(start).toBeDisabled();
+  await expect(page.getByRole("status")).toHaveText("Signaling connection closed. Reload to reconnect.");
+});
+
 test("stops a delayed camera capture that resolves after its peer has left", async ({
   browser, page: sender, baseURL, administratorPassword,
 }) => {

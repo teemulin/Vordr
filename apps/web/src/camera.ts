@@ -15,6 +15,7 @@ const { startCameraButton, signOutButton, setStatusMessage } = view;
 startCameraButton.disabled = true;
 const localCamera = createLocalCamera();
 let connectionInterrupted = false;
+const signalingClosedMessage = "Signaling connection closed. Reload to reconnect.";
 
 const signaling = createCameraSignaling({
   onOpen: () => {
@@ -29,7 +30,7 @@ const signaling = createCameraSignaling({
       return;
     }
     if (!connectionInterrupted) {
-      setStatusMessage("Signaling connection closed. Reload to reconnect.");
+      setStatusMessage(signalingClosedMessage);
     }
   },
   onTimeout: () => interruptConnection("Signaling connection timed out. Reload to reconnect."),
@@ -94,11 +95,17 @@ const startCamera = async (): Promise<void> => {
   if (connectionInterrupted || localCamera.getStream() !== null) {
     return;
   }
+  // The socket may enter CLOSING before the browser dispatches its close event.
+  if (!signaling.isOpen()) {
+    interruptConnection(signalingClosedMessage);
+    return;
+  }
 
   setStatusMessage("");
 
   const connection = peer.getConnection();
-  const isCurrent = (): boolean => connection === peer.getConnection() && connection.signalingState !== "closed";
+  const isCurrent = (): boolean => !connectionInterrupted && signaling.isOpen() &&
+    connection === peer.getConnection() && connection.signalingState !== "closed";
   startCameraButton.disabled = true;
   try {
     await localCamera.capture(isCurrent, (stream) => {
@@ -122,8 +129,12 @@ const startCamera = async (): Promise<void> => {
 
     setStatusMessage("Unable to start camera.");
   } finally {
-    if (!connectionInterrupted && connection === peer.getConnection() && signaling.isOpen()) {
-      startCameraButton.disabled = false;
+    if (!connectionInterrupted && connection === peer.getConnection() && connection.signalingState !== "closed") {
+      if (signaling.isOpen()) {
+        startCameraButton.disabled = false;
+      } else {
+        interruptConnection(signalingClosedMessage);
+      }
     }
   }
 };
