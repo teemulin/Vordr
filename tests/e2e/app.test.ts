@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Page, type WebSocket as PlaywrightWebSocket } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -712,6 +712,118 @@ test("does not replace a new active camera with a late result from a departed pe
   }
 });
 
+async function observePeerConnection(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const BrowserPeer = window.RTCPeerConnection;
+    window.RTCPeerConnection = class extends BrowserPeer {
+      constructor(configuration?: RTCConfiguration) {
+        super(configuration);
+        Object.defineProperty(window, "__vordrTestPeer", { value: this, configurable: true });
+      }
+    };
+  });
+}
+
+async function reloadDisconnectedPeers(
+  peers: ReadonlyArray<{ page: Page; socket: PlaywrightWebSocket }>,
+): Promise<void> {
+  const reusableStatus = "Peer left. Start the camera again to reconnect.";
+  const pagesNeedingReload = await Promise.all(peers.map(async ({ page, socket }) => {
+    const status = page.getByRole("status");
+    // A peer may hear peer-left first, or detect its own connection loss
+    // and close signaling before peer-left arrives.
+    await expect(status).toHaveText(
+      /^(Peer left\. Start the camera again to reconnect\.|Peer connection (disconnected|failed)\. Reload to reconnect\.)$/,
+    );
+    if (await status.textContent() === reusableStatus) {
+      expect(socket.isClosed()).toBe(false);
+      return null;
+    }
+    await expect.poll(() => socket.isClosed()).toBe(true);
+    return page;
+  }));
+
+  for (const page of pagesNeedingReload) {
+    if (page === null) continue;
+    const connection = page.waitForEvent("websocket", (socket) => socket.url().endsWith("/ws"));
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Start Camera" })).toBeEnabled();
+    expect((await connection).isClosed()).toBe(false);
+  }
+}
+
+for (const bothDetectLoss of [false, true]) {
+  const name = bothDetectLoss ? "both detect peer loss before peer-left" : "one receives peer-left";
+  test(`reconnects browsers when ${name}`, async ({
+    browser, page: sender, baseURL, administratorPassword,
+  }) => {
+    if (!baseURL) throw new Error("Missing test server URL");
+    const viewer = await browser.newPage();
+    try {
+      await observePeerConnection(sender);
+      await observePeerConnection(viewer);
+      await viewer.addInitScript(() => {
+        const BrowserSocket = window.WebSocket;
+        window.WebSocket = class extends BrowserSocket {
+          constructor(url: string | URL, protocols?: string | string[]) {
+            super(url, protocols);
+            // Delay the application's peer-left handling until the viewer detects loss.
+            this.addEventListener("message", (event) => {
+              if (Reflect.get(window, "__vordrHoldPeerLeft") === true &&
+                typeof event.data === "string" && JSON.parse(event.data).type === "peer-left") {
+                Reflect.set(window, "__vordrHeldPeerLeft", true);
+                event.stopImmediatePropagation();
+              }
+            });
+          }
+        };
+      });
+      const viewerConnection = viewer.waitForEvent("websocket", (socket) => socket.url().endsWith("/ws"));
+      await signIn(viewer, baseURL, administratorPassword);
+      const viewerSocket = await viewerConnection;
+      const senderConnection = sender.waitForEvent("websocket", (socket) => socket.url().endsWith("/ws"));
+      await signIn(sender, baseURL, administratorPassword);
+      const senderSocket = await senderConnection;
+      const failPeer = (page: Page): Promise<void> => page.evaluate(() => {
+        const peer = Reflect.get(window, "__vordrTestPeer") as RTCPeerConnection;
+        Object.defineProperty(peer, "connectionState", { value: "failed", configurable: true });
+        peer.dispatchEvent(new Event("connectionstatechange"));
+      });
+
+      if (bothDetectLoss) {
+        await viewer.evaluate(() => Reflect.set(window, "__vordrHoldPeerLeft", true));
+      }
+      await failPeer(sender);
+      await expect(sender.getByRole("status")).toHaveText("Peer connection failed. Reload to reconnect.");
+      await expect(sender.getByRole("button", { name: "Start Camera" })).toBeDisabled();
+      await expect.poll(() => senderSocket.isClosed()).toBe(true);
+      if (bothDetectLoss) {
+        await expect.poll(() => viewer.evaluate(() => Reflect.get(window, "__vordrHeldPeerLeft"))).toBe(true);
+        await failPeer(viewer);
+        await expect(viewer.getByRole("status")).toHaveText("Peer connection failed. Reload to reconnect.");
+        await expect(viewer.getByRole("button", { name: "Start Camera" })).toBeDisabled();
+        await expect.poll(() => viewerSocket.isClosed()).toBe(true);
+      } else {
+        await expect(viewer.getByRole("status")).toHaveText("Peer left. Start the camera again to reconnect.");
+        expect(viewerSocket.isClosed()).toBe(false);
+      }
+      await reloadDisconnectedPeers([
+        { page: sender, socket: senderSocket }, { page: viewer, socket: viewerSocket },
+      ]);
+      expect(viewerSocket.isClosed()).toBe(bothDetectLoss);
+      for (const page of [sender, viewer]) {
+        await expect(page.getByRole("button", { name: "Start Camera" })).toBeEnabled();
+        expect(await page.getByRole("region", { name: "Camera preview" }).locator("video")
+          .evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+      }
+      await sender.getByRole("button", { name: "Start Camera" }).click();
+      await expect.poll(() => sender.getByRole("region", { name: "Camera preview" }).locator("video")
+        .evaluate((video: HTMLVideoElement) => video.srcObject instanceof MediaStream &&
+          video.srcObject.getVideoTracks().some((track) => track.readyState === "live"))).toBe(true);
+    } finally { await viewer.close(); }
+  });
+}
+
 for (const scenario of [
   { side: "sender", state: "disconnected" },
   { side: "viewer", state: "failed" },
@@ -740,17 +852,13 @@ for (const scenario of [
         Number(sessionStorage.getItem("vordr-test-capture-requests") ?? "0"));
       // Capture the real browser peer and inject only its state-change
       // notification after establishing an actual fake-media stream.
-      await interruptedPage.addInitScript(() => {
-        const BrowserPeer = window.RTCPeerConnection;
-        window.RTCPeerConnection = class extends BrowserPeer {
-          constructor(configuration?: RTCConfiguration) {
-            super(configuration);
-            Object.defineProperty(window, "__vordrTestPeer", { value: this, configurable: true });
-          }
-        };
-      });
+      await observePeerConnection(interruptedPage);
+      const viewerConnection = viewer.waitForEvent("websocket", (socket) => socket.url().endsWith("/ws"));
       await signIn(viewer, baseURL, administratorPassword);
+      const viewerSocket = await viewerConnection;
+      const senderConnection = sender.waitForEvent("websocket", (socket) => socket.url().endsWith("/ws"));
       await signIn(sender, baseURL, administratorPassword);
+      const senderSocket = await senderConnection;
       expect(await captureRequests(sender)).toBe(0);
       expect(await captureRequests(viewer)).toBe(0);
       await sender.getByRole("button", { name: "Start Camera" }).click();
@@ -795,13 +903,15 @@ for (const scenario of [
           expect(await remoteVideo.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
         }
 
-        // Explicit reload reconnects signaling, but must never start the camera.
-        await interruptedPage.reload();
-        await expect(interruptedPage.getByRole("button", { name: "Start Camera" })).toBeEnabled();
-        expect(await interruptedPage.getByRole("region", { name: "Camera preview" }).locator("video")
-          .evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
-        expect(await localVideo.evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
-        await expect(sender.getByRole("button", { name: "Start Camera" })).toBeEnabled();
+        // Explicit reload reconnects signaling, but must never start a camera.
+        await reloadDisconnectedPeers([
+          { page: sender, socket: senderSocket }, { page: viewer, socket: viewerSocket },
+        ]);
+        for (const page of [sender, viewer]) {
+          await expect(page.getByRole("button", { name: "Start Camera" })).toBeEnabled();
+          expect(await page.getByRole("region", { name: "Camera preview" }).locator("video")
+            .evaluate((video: HTMLVideoElement) => video.srcObject)).toBeNull();
+        }
         expect(await captureRequests(sender)).toBe(1);
         expect(await captureRequests(viewer)).toBe(0);
         await sender.getByRole("button", { name: "Start Camera" }).click();
