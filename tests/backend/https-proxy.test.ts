@@ -125,10 +125,10 @@ describe("real HTTPS reverse proxy and WSS", () => {
     expect(headers["referrer-policy"]).toBe("no-referrer");
   }
 
-  function upgrade(headers: OutgoingHttpHeaders): Promise<WebSocket | number> {
+  function upgrade(headers: OutgoingHttpHeaders, autoPong = true): Promise<WebSocket | number> {
     return new Promise((resolve, reject) => {
       const client = new WebSocket(proxy.origin.replace("https:", "wss:") + "/ws", {
-        ca: certificates.ca, rejectUnauthorized: true, family: 4, handshakeTimeout: 3000,
+        ca: certificates.ca, rejectUnauthorized: true, family: 4, handshakeTimeout: 3000, autoPong,
         lookup: (_hostname, _options, callback) => callback(null, "127.0.0.1", 4),
         headers,
       });
@@ -149,8 +149,8 @@ describe("real HTTPS reverse proxy and WSS", () => {
     });
   }
 
-  async function openSocket(cookie: string): Promise<WebSocket> {
-    const result = await upgrade({ origin: proxy.origin, cookie });
+  async function openSocket(cookie: string, autoPong = true): Promise<WebSocket> {
+    const result = await upgrade({ origin: proxy.origin, cookie }, autoPong);
     if (typeof result === "number") throw new Error(`Unexpected upgrade status ${result}`);
     return result;
   }
@@ -317,6 +317,59 @@ describe("real HTTPS reverse proxy and WSS", () => {
         app.server.getConnections((error, connections) => error ? reject(error) : resolve(connections)));
       expect(count).toBe(0);
     });
+  }, 15000);
+
+  it("expires an unresponsive signaling socket and frees its slot without revoking its session", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const initialIntervals = vi.getTimerCount();
+    const staleCookie = await login();
+    const stale = await openSocket(staleCookie, false);
+    const healthy = await openSocket(await login());
+    expect(await upgrade({ origin: proxy.origin, cookie: staleCookie })).toBe(503);
+    expect(vi.getTimerCount()).toBe(initialIntervals + 2);
+
+    const stalePings: Buffer[] = [];
+    const healthyPings: Buffer[] = [];
+    stale.on("ping", (data) => stalePings.push(data));
+    healthy.on("ping", (data) => healthyPings.push(data));
+    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.waitFor(() => {
+      expect(stalePings).toHaveLength(1);
+      expect(healthyPings).toHaveLength(1);
+    }, { timeout: 1000 });
+    // A JSON roundtrip fences the healthy client's automatic protocol pong.
+    const pong = once(healthy, "message");
+    healthy.send(JSON.stringify({ type: "ping" }));
+    expect(JSON.parse((await pong)[0].toString())).toEqual({ type: "pong" });
+    // An unsolicited protocol pong must not acknowledge the pending ping.
+    stale.pong(Buffer.from("unsolicited"));
+    const staleRoundtrip = once(stale, "message");
+    stale.send(JSON.stringify({ type: "ping" }));
+    expect(JSON.parse((await staleRoundtrip)[0].toString())).toEqual({ type: "pong" });
+    const closed = once(stale, "close");
+    const peerLeft = once(healthy, "message");
+    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.waitFor(() => expect(stale.readyState).toBe(WebSocket.CLOSED), { timeout: 1000 });
+    expect((await closed)[0]).toBe(1006);
+    expect(JSON.parse((await peerLeft)[0].toString())).toEqual({ type: "peer-left" });
+    expect(healthy.readyState).toBe(WebSocket.OPEN);
+    await vi.waitFor(() => expect(healthyPings).toHaveLength(2), { timeout: 1000 });
+    expect(healthyPings[1]).not.toEqual(healthyPings[0]);
+    // Only the healthy socket's heartbeat should remain scheduled.
+    expect(vi.getTimerCount()).toBe(initialIntervals + 1);
+    expect((await request("GET", "/api/auth/session", { cookie: staleCookie })).body).toBe('{"authenticated":true}');
+    const replacement = await openSocket(staleCookie);
+    const hello = once(replacement, "message");
+    replacement.send(JSON.stringify({ type: "hello" }));
+    expect(JSON.parse((await hello)[0].toString())).toMatchObject({ type: "hello", peerCount: 2 });
+    expect(await upgrade({ origin: proxy.origin, cookie: staleCookie })).toBe(503);
+    expect(vi.getTimerCount()).toBe(initialIntervals + 2);
+    const replacementClosed = once(replacement, "close");
+    const replacementLeft = once(healthy, "message");
+    replacement.close();
+    expect((await replacementClosed)[0]).toBe(1005);
+    expect(JSON.parse((await replacementLeft)[0].toString())).toEqual({ type: "peer-left" });
+    expect(vi.getTimerCount()).toBe(initialIntervals + 1);
   }, 15000);
 
   it("notifies a waiting peer when a new peer first says hello, but not on subsequent requests", async () => {

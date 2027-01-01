@@ -1,7 +1,10 @@
+import { randomBytes } from "node:crypto";
 import websocket from "@fastify/websocket";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { APP_VERSION } from "../config/app.js";
 import type { ClientMessage, ServerMessage } from "../protocol/websocket.js";
+
+const HEARTBEAT_INTERVAL_MS = 30_000;
 
 type ConnectedSocket = {
   readonly readyState: number;
@@ -115,7 +118,24 @@ export const websocketPlugin: FastifyPluginAsync<WebSocketOptions> = async (app,
     clients.add(socket);
     app.log.info("WebSocket client connected");
 
+    // A transport can disappear without delivering a WebSocket close frame.
+    let pendingPing: Buffer | undefined;
+    socket.on("pong", (payload: Buffer) => {
+      if (pendingPing?.equals(payload)) pendingPing = undefined;
+    });
+    const heartbeat = setInterval(() => {
+      if (pendingPing !== undefined || socket.readyState !== 1) {
+        disconnect();
+        socket.terminate();
+        return;
+      }
+      pendingPing = randomBytes(16);
+      socket.ping(pendingPing);
+    }, HEARTBEAT_INTERVAL_MS);
+    heartbeat.unref();
+
     const disconnect = (): void => {
+      clearInterval(heartbeat);
       if (clients.delete(socket)) {
         broadcast(socket, { type: "peer-left" });
         app.log.info("WebSocket client disconnected");

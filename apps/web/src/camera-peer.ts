@@ -12,6 +12,7 @@ export function createCameraPeer(
   sendSignalingMessage: (message: ClientMessage) => void,
   setRemotePreview: (stream: MediaStream) => void,
   setStatusMessage: (message: string) => void,
+  onConnectionLoss: (state: "disconnected" | "failed") => void,
 ): CameraPeer {
   let peerConnection = createPeerConnection();
   const pendingIceCandidates: RTCIceCandidateInit[] = [];
@@ -119,7 +120,7 @@ export function createCameraPeer(
   function createPeerConnection(): RTCPeerConnection {
     const connection = new RTCPeerConnection();
     connection.addEventListener("icecandidate", (event) => {
-      if (event.candidate === null || connection !== peerConnection) {
+      if (event.candidate === null || connection !== peerConnection || connection.signalingState === "closed") {
         return;
       }
 
@@ -135,19 +136,17 @@ export function createCameraPeer(
     connection.addEventListener("track", (event) => {
       const [stream] = event.streams;
 
-      if (stream && connection === peerConnection) {
+      if (stream && connection === peerConnection && connection.signalingState !== "closed") {
         setRemotePreview(stream);
       }
     });
 
     connection.addEventListener("connectionstatechange", () => {
-      if (connection !== peerConnection) {
+      if (connection !== peerConnection || connection.signalingState === "closed") {
         return;
       }
-      if (connection.connectionState === "failed") {
-        setStatusMessage("Peer connection failed.");
-      } else if (connection.connectionState === "disconnected") {
-        setStatusMessage("Peer connection disconnected.");
+      if (connection.connectionState === "failed" || connection.connectionState === "disconnected") {
+        onConnectionLoss(connection.connectionState);
       }
     });
 

@@ -14,6 +14,8 @@ const view = createCameraView(app);
 const { startCameraButton, signOutButton, setStatusMessage } = view;
 startCameraButton.disabled = true;
 const localCamera = createLocalCamera();
+let connectionInterrupted = false;
+const signalingClosedMessage = "Signaling connection closed. Reload to reconnect.";
 
 const signaling = createCameraSignaling({
   onOpen: () => {
@@ -27,9 +29,15 @@ const signaling = createCameraSignaling({
       window.location.reload();
       return;
     }
-    setStatusMessage("Signaling connection closed.");
+    if (!connectionInterrupted) {
+      setStatusMessage(signalingClosedMessage);
+    }
   },
+  onTimeout: () => interruptConnection("Signaling connection timed out. Reload to reconnect."),
   onMessage: (message) => {
+    if (connectionInterrupted) {
+      return;
+    }
     const connection = peer.getConnection();
     void handleSignalingMessage(message).catch(() => {
       if (connection === peer.getConnection() && connection.signalingState !== "closed") {
@@ -37,9 +45,27 @@ const signaling = createCameraSignaling({
       }
     });
   },
-  setStatusMessage,
+  setStatusMessage: (message) => {
+    if (!connectionInterrupted) {
+      setStatusMessage(message);
+    }
+  },
 });
-const peer = createCameraPeer(signaling.send, view.setRemotePreview, setStatusMessage);
+const peer = createCameraPeer(signaling.send, view.setRemotePreview, setStatusMessage, (state) => {
+  interruptConnection(`Peer connection ${state}. Reload to reconnect.`);
+});
+
+const interruptConnection = (message: string): void => {
+  if (connectionInterrupted) {
+    return;
+  }
+  connectionInterrupted = true;
+  stopCamera();
+  startCameraButton.disabled = true;
+  // Closing signaling releases the slot and tells the other browser to stop media too.
+  signaling.close();
+  setStatusMessage(message);
+};
 
 const stopCamera = (): void => {
   peer.close();
@@ -66,14 +92,20 @@ const handleSignalingMessage = async (message: ServerMessage): Promise<void> => 
 };
 
 const startCamera = async (): Promise<void> => {
-  if (localCamera.getStream() !== null) {
+  if (connectionInterrupted || localCamera.getStream() !== null) {
+    return;
+  }
+  // The socket may enter CLOSING before the browser dispatches its close event.
+  if (!signaling.isOpen()) {
+    interruptConnection(signalingClosedMessage);
     return;
   }
 
   setStatusMessage("");
 
   const connection = peer.getConnection();
-  const isCurrent = (): boolean => connection === peer.getConnection() && connection.signalingState !== "closed";
+  const isCurrent = (): boolean => !connectionInterrupted && signaling.isOpen() &&
+    connection === peer.getConnection() && connection.signalingState !== "closed";
   startCameraButton.disabled = true;
   try {
     await localCamera.capture(isCurrent, (stream) => {
@@ -97,8 +129,12 @@ const startCamera = async (): Promise<void> => {
 
     setStatusMessage("Unable to start camera.");
   } finally {
-    if (connection === peer.getConnection() && signaling.isOpen()) {
-      startCameraButton.disabled = false;
+    if (!connectionInterrupted && connection === peer.getConnection() && connection.signalingState !== "closed") {
+      if (signaling.isOpen()) {
+        startCameraButton.disabled = false;
+      } else {
+        interruptConnection(signalingClosedMessage);
+      }
     }
   }
 };
